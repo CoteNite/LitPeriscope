@@ -1,7 +1,6 @@
 package com.luolit.app.core.model
 
 import kotlinx.serialization.Serializable
-import java.time.LocalDate
 
 /** 课程表里的一节课。 */
 @Serializable
@@ -21,7 +20,6 @@ data class Lesson(
 ) {
     val startMinute: Int get() = minutesOf(startTime)
     val endMinute: Int get() = minutesOf(endTime)
-    val dateLocal: LocalDate get() = LocalDate.parse(date)
     val weekNumber: Int get() = week
     val sectionLabel: String get() = "${startSection.toString().padStart(2, '0')}-${endSection.toString().padStart(2, '0')} 节"
 
@@ -88,7 +86,6 @@ data class Exam(
 ) {
     val startMinute: Int get() = Lesson.minutesOf(startTime)
     val endMinute: Int get() = Lesson.minutesOf(endTime)
-    val dateLocal: LocalDate get() = LocalDate.parse(date)
 }
 
 @Serializable

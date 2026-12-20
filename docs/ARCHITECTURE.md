@@ -36,7 +36,7 @@
 
 | 层 | 选型 | 为什么 |
 |---|---|---|
-| 语言 / 构建 | Kotlin 2.5、AGP 9.5（内置 Kotlin 支持，不再单独挂 `kotlin-android`）、Gradle 9.9 | AGP 9 起 Kotlin 编译内建，少一个插件、少一层配置 |
+| 语言 / 构建 | Kotlin、AGP 与 Gradle wrapper（版本见构建配置） | Android App 用 AGP 内置 Kotlin；共享库用 KMP，工具链在 KMP 兼容表范围内 |
 | 字节码 | Java 21（`VERSION_21` / `JVM_21`） | D8 全量 desugar，record / sealed / 模式匹配都能用 |
 | SDK | compileSdk 37.2、targetSdk 37、minSdk 26 | minSdk 26 是 `java.time` 与 Keystore AES-GCM 的下限 |
 | UI | Compose BOM 2026.12 + mochi-compose 0.3 + mochi-icons | 只维护一套 iOS 风格组件，Material 依赖已全部移除 |
@@ -103,7 +103,7 @@ com.luolit.app
 └── login/          内置 WebView 登录（刻意不用 Compose）
 
 core/
-├── model/          课表/考试/成绩快照模型、学期代码、绩点与成绩范围纯逻辑
+├── model/          KMP 共享课表/考试/成绩快照模型；Android 专属统计规则在 androidMain
 ├── data/
 │   ├── net/                LitHttp（唯一 HTTP 出口，OkHttp 5）、LitApi（教务接口 + 登录失效判定）、ApiException
 │   ├── jw/                 DataService（一次刷新 = 一个 Snapshot）、JwAuth、手动考试、周次锚点、登录日志
@@ -117,7 +117,13 @@ core/
 │   ├── SnapshotStorage.kt  快照文件读写端口
 │   ├── SnapshotRecalculator.kt  统计重算
 │   └── GradesRepository.kt 成绩仓库端口
-└── designsystem/   Mochi 主题 + Ionicons 图标语义层（LitIcons / LitIcon / LitIconTile）
+└── designsystem/   Android Mochi 主题 + Ionicons 图标语义层（LitIcons / LitIcon / LitIconTile）
+
+shared/
+└── Compose Multiplatform 共享样例界面与固定数据，依赖 core:model
+
+iosApp/
+└── iOS 26+ 宿主与 TimetableSmokeTests
 ```
 
 > 增删目录时**顺手改这张图**。历史上 `ui/OverviewLogic.kt`、`ui/*Controller.kt`、
@@ -139,6 +145,8 @@ core/
 **退回明文而不是丢弃**——cookie 丢了等于每次打开都要重新登录，那比明文更糟。
 
 Gradle 模块依赖方向是 **app → core:data → core:model**，以及 **app → core:designsystem**；
+样例走 **app（仅 debug）/ iosApp → shared → core:model**。两端用同一个 `Week` / `Lesson`、同一份固定数据和界面；
+Android 正式页面仍用 Mochi，快照字段与存储格式不变。
 `feature/` 是 `:app` 内的包，不是独立 Gradle 模块。`:core:designsystem` 不依赖任何业务模块，
 `:core:data` 不依赖 app 或 `TaskViewModel`。反向依赖不允许：
 
@@ -177,6 +185,8 @@ Gradle 模块依赖方向是 **app → core:data → core:model**，以及 **app
 这样做的收益是可测：`OverviewLogic`、`TermCode`、`WeekAnchor`、`UpdateChecker`、成绩 mapper 与 `GradesViewModel` 都能在 JVM 里直接断言，不需要 Robolectric 之外的重型依赖。
 
 ### 2.2 导航：标签页 + 推入式二级页
+
+共享样例单独启动，不进入 Android 的正式导航栈，入口见 [iOS 样例验证](#ios-样例验证)。
 
 导航不用自建的 `HorizontalPager` + 底部条，而是 Mochi 的两层结构：
 
@@ -769,15 +779,25 @@ Mochi 的指示器才会跟着请求收放，而不是调用完立刻收起。
 
 ```bash
 ./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest :core:data:testDebugUnitTest :app:lintDebug
 ./gradlew :app:assembleRelease
 ```
 
 - 依赖版本**唯一来源**是 `gradle/libs.versions.toml`，`app/build.gradle.kts` 只引用 catalog。
 - 签名信息读 `keystore.properties`（不入库）；缺失时 release 退化为未签名包，不会让 clone 者构建失败。
-- Gradle 版本由 `gradle/wrapper/gradle-wrapper.properties` 决定（9.9.3），首次自行下载。
+- Gradle 版本由 `gradle/wrapper/gradle-wrapper.properties` 决定，首次自行下载。
   本机把缓存放在别处时自己 `export GRADLE_USER_HOME=<路径>` —— **具体路径不写进仓库**。
 - Robolectric 的缓存目录由 `lit.tools.dir`（默认 `../tools`）推导；目录不存在时回退到默认缓存，不影响 clone 者。
+
+### iOS 样例验证
+
+[Issue #2](https://github.com/CoteNite/LitPeriscope/issues/2) 只验证工具链和离线样例，不是 TestFlight 交付。
+在配有 JDK 21 和 Xcode 27.0 的 Apple Silicon Mac 打开 `iosApp/iosApp.xcodeproj`，选择 `iosApp` scheme 和 iPhone 模拟器，执行 **Test**。
+[CI](../.github/workflows/ci.yml) 在 Apple Silicon `macos-26` 上用 Xcode 26.6 和 iPhone 17（iOS 26.5）跑同一条测试，宿主最低版本是 iOS 26.0。
+两种方式都不需要学校账户、校园网络或签名秘密。iOS 宿主走 `UIScene` 生命周期。
+样例包使用独立的 bundle ID 与固定版本元数据，只用于模拟器验收。
+
+Android 可在安装 debug APK 后运行 `adb shell am start -n com.luolit.lite/com.luolit.app.debug.SharedTimetableActivity`。
+样例不读取已登录的账户和课表缓存，不进入 Android release APK。
 
 ### 模拟器（x86_64 AVD）调试
 
@@ -809,8 +829,7 @@ adb shell am force-stop com.luolit.lite   # 改完必须重启进程，prefs 是
   「有缓存 + 无 cookie + 失效标记」的现场，断言阶段、只读标记、写操作是否被拦、刷新是否改成拉登录。
 - 规则：**新增纯函数先写测试**；`TermCode` / `WeekAnchor` / `Gpa` 这类被多处复用的规则，改动必须同步补用例。
 - 与外部系统对齐的算法（绩点口径、周次推算）要用**真实数据做夹具**，只测自己编的例子会漏掉口径差异。
-- **UI 没有渲染冒烟测试**：版式与动效只能真机目测，这是目前回归风险最高的地方，补 Compose UI Test
-  列在 `docs/ROADMAP.md` 的剩余项里。
+- `TimetableSmokeTests` 在 iPhone 模拟器验证首节课程、时间和教室可见；Android 正式界面的版式和动效仍靠真机验证。
 - WebDAV 那一路**不碰网络**：`WebDavClient` 吃一个 `DavTransport`，单测里换成假的实现喂状态码，把 401/403/410/404 与「PROPFIND 不支持时回退 GET」这些真机上很难造的分支全覆盖；同步包另有「序列化结果里不含 `JSESSIONID`」的断言把「不传凭据」锁死。
 
 ## 7. 技术债与已知风险
@@ -829,7 +848,7 @@ adb shell am force-stop com.luolit.lite   # 改完必须重启进程，prefs 是
 | 低 | 无仪器测试 | 待补 | 只有单元测试，UI 回归靠手测；滑动切页、主题切换目前靠真机目测 |
 | 低 | 错误文案直出 | 长期 | 接口原始 message 直接展示给用户 |
 
-### 7.1 版本号规范
+### 7.1 Android 发布版本号规范
 
 语义化三段式，只写数字，日期不进版本号：MAJOR 用于不兼容的大改、MINOR 用于新增功能、PATCH 用于修复。
 `gradle.properties` 的 `luolit.versionName` 存裸数字 `x.y.z`，GitHub tag 写成 `vx.y.z`；

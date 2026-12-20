@@ -29,10 +29,13 @@
 **提交前必须编译 + 跑单测**：
 
 ```bash
-./gradlew :app:testDebugUnitTest :core:data:testDebugUnitTest :app:lintDebug --console=plain
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug \
+  :core:model:testAndroidHostTest :core:data:testDebugUnitTest \
+  :core:designsystem:testDebugUnitTest --console=plain
 ```
 
-Windows PowerShell 把 `./gradlew` 换成 `.\gradlew.bat`；插件的 `--console=plain` 等参数不变。
+Windows PowerShell 把 `./gradlew` 换成 `.\gradlew.bat`，多行命令合并为一行。
+iOS 样例的构建和验收见[架构文档](docs/ARCHITECTURE.md#ios-样例验证)。
 
 ### 工作区布局
 
@@ -51,16 +54,17 @@ LocalDevelopment/
 `app/build.gradle.kts` 找签名的顺序：环境变量 → 仓库根 `keystore.properties` →
 `../LocalDevelopment/secrets/keystore.properties`。三处都没有时 `assembleRelease` 出未签名包，不会失败。
 
-`./gradlew` 会按 `gradle/wrapper/gradle-wrapper.properties` 拉 Gradle 9.9.3。
+`./gradlew` 会按 `gradle/wrapper/gradle-wrapper.properties` 下载固定版本。
 如果本机把 Gradle 缓存放在非默认位置，自己 `export GRADLE_USER_HOME=<你的路径>` 指过去 ——
 **具体路径是本机的事，不写进仓库**（写在 gitignored 的 `DEVICE-SETUP.md` 里）。
 
-单测就是**约束的可执行版本** —— 改代码后这些测试红了，说明你违反了下面某条规则，不是测试写错了：
+以下测试守住项目约束和样例验收条件：
 
 | 测试 | 守什么 |
 |---|---|
 | `NamingConventionTest` | 无 `.java`、文件名 PascalCase、无 `I` 前缀、无 `Manager/Helper/Util` 后缀、`model` 下 `*UiState` |
-| `MochiUiConventionTest` | 不许 `import androidx.compose.material*` |
+| `MochiUiConventionTest` | Android 正式页面用 Mochi；正式页面和共享样例都不引 Material |
+| `TimetableSmokeTests` | iPhone 模拟器启动后可见共享样例的课程、时间、教室 |
 | `FeatureBoundaryTest` | `feature/` 不许 `import com.luolit.app.data` |
 | `EventConsumerTest` | `AppEvents` 有人 `emit(` 就必须有 `collect` |
 | `PushedPageEntryTest` | 每个推入页都要有可达入口 |
@@ -116,8 +120,8 @@ Room 的 `WorkDatabase_Impl`、WorkManager 的 `InputMerger`、Glance 整套。
 
 ## 硬约束
 
-- **界面一律用 Mochi**，缺控件就基于基础件拼，不要引 Material3。唯一例外是 Glance 小组件（跑在
-  `RemoteViews` 上），但必须共用同一份色板（`LitPalette` / `CoursePalette`）。
+- **Android 正式界面用 Mochi**，缺控件就基于基础件拼。Glance 小组件（跑在 `RemoteViews` 上）共用
+  `LitPalette` / `CoursePalette`；双端课表样例用 Compose Foundation。两端都不引 Material。
 - **两边都要用的东西抽到 `core:model` / `core:designsystem`**，不要各留一份。
 - 中文文案硬编码在代码里，**不抽 `strings.xml`**（只有一种语言）。
 - `combine` 最多 5 条流，超出打包成 data class。

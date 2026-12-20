@@ -34,6 +34,7 @@ MD3升级与课表小组件优化方案.md
 captures/
 .externalNativeBuild/
 .cxx/
+xcuserdata/
 
 # 本地测试产物（截图、日志等）
 test-artifacts/

@@ -1,33 +1,35 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("com.android.library")
-    id("org.jetbrains.kotlin.plugin.serialization")
-}
-
-android {
-    namespace = "com.luolit.app.core.model"
-    compileSdk = 37
-    compileSdkMinor = 2
-
-    defaultConfig {
-        minSdk = 26
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_21)
+    android {
+        namespace = "com.luolit.app.core.model"
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
+        minSdk = 26
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_21)
+        }
+        withHostTestBuilder {}
     }
-}
 
-dependencies {
-    implementation(libs.kotlinx.serialization.json)
+    iosArm64()
+    iosSimulatorArm64()
 
-    testImplementation(libs.junit)
+    sourceSets {
+        commonMain.dependencies {
+            api(libs.kotlinx.serialization.core)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.junit)
+        }
+    }
 }

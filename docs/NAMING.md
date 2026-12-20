@@ -1,6 +1,6 @@
 # 命名规范
 
-> 适用范围：`app/`、`core/*/` 下全部 Kotlin 源码。
+> 适用范围：`app/`、`core/*/`、`shared/` 下全部 Kotlin 源码。
 > 优先级：**语义 > 一致 > 短**。一个名字首先要让人看出「这是什么东西、做什么、会不会联网/落盘」，
 > 其次才是与同类保持一致，最后才追求简短。缩写只允许出现在行业术语里（`Http`、`Dav`、`Sso`）。
 
@@ -166,17 +166,17 @@ com.luolit.app
 
 另有一份 `MochiUiConventionTest.kt` 守 UI 语言的统一：
 
-6. `src/main` 里不存在 `androidx.compose.material` / `material3` 的 import。
-7. 声明了 `@Composable` 的文件必须至少 import 一个 `ui.feice.mochi.*`
-   （Glance 小组件豁免，理由见上一节）。
+6. Android 正式界面与共享样例都不 import `androidx.compose.material` / `material3`。
+7. Android 正式界面中声明了 `@Composable` 的文件必须使用 `ui.feice.mochi.*`，
+   Glance 小组件和只挂副作用的文件除外。
 
 格式类规则（缩进、行宽、尾随逗号、import 顺序）由根目录 `.editorconfig` 声明，
 IDE 与 ktlint 直接读取，不在本文档重复。
 
-## 9. UI 语言：只用 Mochi
+## 9. UI 语言：Android 正式界面用 Mochi
 
-**全项目 main 源集不许出现 `androidx.compose.material` / `androidx.compose.material3`。**
-已完成的页面、正在写的、以后再新增的，一律用 Mochi（`ui.feice.mochi.*`）。
+**两端都不使用 `androidx.compose.material` / `androidx.compose.material3`。**
+Android 正式页面使用 Mochi（`ui.feice.mochi.*`）。双端课表样例使用 Compose Foundation，因为 Mochi 没有 iOS 构件。
 
 为什么这不是洁癖：
 
@@ -189,7 +189,7 @@ IDE 与 ktlint 直接读取，不在本文档重复。
 缺控件时的正确做法：基于 Mochi 的基础件（`MochiListSection` / `MochiButton` /
 `MochiDropdown` / `Text`）自己拼，而不是 `import` 一个 Material 组件过来。
 
-### 唯一例外：桌面小组件
+### 桌面小组件
 
 Glance 跑在 `RemoteViews` 上，**没有 Compose 运行时**，Mochi 的组件一个都用不了
 （`MochiButton` 依赖 `MochiTheme` 的 `CompositionLocal`，用了会直接崩）。

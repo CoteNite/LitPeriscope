@@ -19,9 +19,13 @@ class NamingConventionTest {
     /** 测试的工作目录是 `app/`，core 模块用相对路径。 */
     private val sourceRoots = listOf(
         File("src/main/java"),
+        File("src/debug/java"),
         File("../core/data/src/main/java"),
-        File("../core/model/src/main/java"),
+        File("../core/model/src/commonMain/kotlin"),
+        File("../core/model/src/androidMain/kotlin"),
         File("../core/designsystem/src/main/java"),
+        File("../shared/src/commonMain/kotlin"),
+        File("../shared/src/iosMain/kotlin"),
     )
 
     private val sourceFiles: List<File> by lazy {

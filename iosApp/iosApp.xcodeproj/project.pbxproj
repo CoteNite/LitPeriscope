@@ -1,0 +1,337 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {
+    };
+    objectVersion = 56;
+    objects = {
+
+/* Begin PBXBuildFile section */
+        A10000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* AppDelegate.swift */; };
+        A10000000000000000000002 /* TimetableSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* TimetableSmokeTests.swift */; };
+        A10000000000000000000003 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000014 /* SceneDelegate.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+        A10000000000000000000021 /* PBXContainerItemProxy */ = {
+            isa = PBXContainerItemProxy;
+            containerPortal = A10000000000000000000031 /* Project object */;
+            proxyType = 1;
+            remoteGlobalIDString = A10000000000000000000041;
+            remoteInfo = iosApp;
+        };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+        A10000000000000000000010 /* iosApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        A10000000000000000000011 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+        A10000000000000000000012 /* TimetableSmokeTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimetableSmokeTests.swift; sourceTree = "<group>"; };
+        A10000000000000000000013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        A10000000000000000000014 /* SceneDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+        A10000000000000000000015 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+        A10000000000000000000051 /* Frameworks */ = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A10000000000000000000052 /* Frameworks */ = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+        A10000000000000000000061 = {
+            isa = PBXGroup;
+            children = (
+                A10000000000000000000062 /* iosApp */,
+                A10000000000000000000063 /* iosAppUITests */,
+                A10000000000000000000064 /* Products */,
+            );
+            sourceTree = "<group>";
+        };
+        A10000000000000000000062 /* iosApp */ = {
+            isa = PBXGroup;
+            children = (
+                A10000000000000000000011 /* AppDelegate.swift */,
+                A10000000000000000000014 /* SceneDelegate.swift */,
+                A10000000000000000000013 /* Info.plist */,
+            );
+            path = iosApp;
+            sourceTree = "<group>";
+        };
+        A10000000000000000000063 /* iosAppUITests */ = {
+            isa = PBXGroup;
+            children = (
+                A10000000000000000000012 /* TimetableSmokeTests.swift */,
+            );
+            path = iosAppUITests;
+            sourceTree = "<group>";
+        };
+        A10000000000000000000064 /* Products */ = {
+            isa = PBXGroup;
+            children = (
+                A10000000000000000000010 /* iosApp.app */,
+                A10000000000000000000015 /* iosAppUITests.xctest */,
+            );
+            name = Products;
+            sourceTree = "<group>";
+        };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+        A10000000000000000000041 /* iosApp */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A10000000000000000000091 /* Build configuration list for PBXNativeTarget "iosApp" */;
+            buildPhases = (
+                A10000000000000000000071 /* Compile Kotlin */,
+                A10000000000000000000072 /* Sources */,
+                A10000000000000000000073 /* Resources */,
+                A10000000000000000000051 /* Frameworks */,
+            );
+            buildRules = (
+            );
+            dependencies = (
+            );
+            name = iosApp;
+            productName = iosApp;
+            productReference = A10000000000000000000010 /* iosApp.app */;
+            productType = "com.apple.product-type.application";
+        };
+        A10000000000000000000042 /* iosAppUITests */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A10000000000000000000092 /* Build configuration list for PBXNativeTarget "iosAppUITests" */;
+            buildPhases = (
+                A10000000000000000000074 /* Sources */,
+                A10000000000000000000075 /* Resources */,
+                A10000000000000000000052 /* Frameworks */,
+            );
+            buildRules = (
+            );
+            dependencies = (
+                A10000000000000000000022 /* PBXTargetDependency */,
+            );
+            name = iosAppUITests;
+            productName = iosAppUITests;
+            productReference = A10000000000000000000015 /* iosAppUITests.xctest */;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+        A10000000000000000000031 /* Project object */ = {
+            isa = PBXProject;
+            attributes = {
+                LastUpgradeCheck = 2700;
+                TargetAttributes = {
+                    A10000000000000000000041 = {
+                        CreatedOnToolsVersion = 27.0;
+                    };
+                    A10000000000000000000042 = {
+                        CreatedOnToolsVersion = 27.0;
+                        TestTargetID = A10000000000000000000041;
+                    };
+                };
+            };
+            buildConfigurationList = A10000000000000000000090 /* Build configuration list for PBXProject "iosApp" */;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = zh_CN;
+            hasScannedForEncodings = 0;
+            knownRegions = (
+                zh_CN,
+                en,
+                Base,
+            );
+            mainGroup = A10000000000000000000061;
+            productRefGroup = A10000000000000000000064 /* Products */;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (
+                A10000000000000000000041 /* iosApp */,
+                A10000000000000000000042 /* iosAppUITests */,
+            );
+        };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+        A10000000000000000000073 /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A10000000000000000000075 /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+        A10000000000000000000071 /* Compile Kotlin */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            name = "Compile Kotlin";
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n    echo \"Skipping Gradle build task invocation because OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED is YES\"\n    exit 0\nfi\ncd \"$SRCROOT/..\" || exit 1\nexec ./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+        };
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+        A10000000000000000000072 /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+                A10000000000000000000001 /* AppDelegate.swift in Sources */,
+                A10000000000000000000003 /* SceneDelegate.swift in Sources */,
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A10000000000000000000074 /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+                A10000000000000000000002 /* TimetableSmokeTests.swift in Sources */,
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+        A10000000000000000000022 /* PBXTargetDependency */ = {
+            isa = PBXTargetDependency;
+            target = A10000000000000000000041 /* iosApp */;
+            targetProxy = A10000000000000000000021 /* PBXContainerItemProxy */;
+        };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+        A10000000000000000000101 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+                "EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+                IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SDKROOT = iphoneos;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Debug;
+        };
+        A10000000000000000000102 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+                "EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+                IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SDKROOT = iphoneos;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Release;
+        };
+        A10000000000000000000111 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ENABLE_USER_SCRIPT_SANDBOXING = NO;
+                FRAMEWORK_SEARCH_PATHS = (
+                    "$(inherited)",
+                    "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+                );
+                INFOPLIST_FILE = iosApp/Info.plist;
+                OTHER_LDFLAGS = (
+                    "$(inherited)",
+                    "-framework",
+                    LitTimetable,
+                );
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample;
+            };
+            name = Debug;
+        };
+        A10000000000000000000112 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ENABLE_USER_SCRIPT_SANDBOXING = NO;
+                FRAMEWORK_SEARCH_PATHS = (
+                    "$(inherited)",
+                    "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+                );
+                INFOPLIST_FILE = iosApp/Info.plist;
+                OTHER_LDFLAGS = (
+                    "$(inherited)",
+                    "-framework",
+                    LitTimetable,
+                );
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample;
+            };
+            name = Release;
+        };
+        A10000000000000000000121 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample.uitests;
+                TEST_TARGET_NAME = iosApp;
+            };
+            name = Debug;
+        };
+        A10000000000000000000122 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample.uitests;
+                TEST_TARGET_NAME = iosApp;
+            };
+            name = Release;
+        };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+        A10000000000000000000090 /* Build configuration list for PBXProject "iosApp" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (
+                A10000000000000000000101 /* Debug */,
+                A10000000000000000000102 /* Release */,
+            );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        A10000000000000000000091 /* Build configuration list for PBXNativeTarget "iosApp" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (
+                A10000000000000000000111 /* Debug */,
+                A10000000000000000000112 /* Release */,
+            );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        A10000000000000000000092 /* Build configuration list for PBXNativeTarget "iosAppUITests" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (
+                A10000000000000000000121 /* Debug */,
+                A10000000000000000000122 /* Release */,
+            );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+/* End XCConfigurationList section */
+    };
+    rootObject = A10000000000000000000031 /* Project object */;
+}

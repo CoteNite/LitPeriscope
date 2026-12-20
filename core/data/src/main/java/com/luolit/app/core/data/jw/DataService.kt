@@ -241,7 +241,8 @@ object DataService {
         for ((week, list) in byWeek) {
             val counts = HashMap<LocalDate, Int>()
             for (lesson in list) {
-                val monday = lesson.dateLocal.minusDays((lesson.dateLocal.dayOfWeek.value - 1).toLong())
+                val lessonDate = LocalDate.parse(lesson.date)
+                val monday = lessonDate.minusDays((lessonDate.dayOfWeek.value - 1).toLong())
                 counts[monday] = (counts[monday] ?: 0) + 1
             }
             // 一周里同一天可能有多节课，取开课最多的那天当这周的周一。
