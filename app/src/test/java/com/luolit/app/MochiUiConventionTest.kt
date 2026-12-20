@@ -5,23 +5,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 界面语言约束：**全项目 main 源集不许出现 Material / Material3。**
+ * 界面语言约束：**Android 正式界面与共享样例不引入 Material / Material3。**
  *
  * 这条约束不是洁癖。两套 UI 语言混用的后果是具体的：同一个 App 里一半页面按下会起水波纹、
  * 一半不起；一半按钮是胶囊、一半是圆角矩形；一半的 Snackbar 从底部顶出来、一半从中间。
  * 用户说不清哪里不对，但会觉得「这个 App 有点糙」。更实际的问题是**改一次设计要改两遍**，
  * 而 Mochi 那边的改动也不会自动作用到 Material 页面上。
  *
- * 所以规矩是：界面（含已完成的、和以后新写的）一律用 Mochi 的组件，
- * 需要新控件就基于 Mochi 的基础件自己拼，不引入 Material。
+ * Android 正式页面使用 Mochi；共享课表样例使用 Compose Foundation。
+ * 两边都不引入 Material。
  *
  * 为什么值得用测试守：这条约束最容易被破坏的方式是「顺手 import 一个 Material 组件」，
  * 而且破坏之后不会编译报错、不会有测试变红、代码 review 也容易看漏。
  */
 class MochiUiConventionTest {
 
-    /** 要扫的源码根目录（相对 `app` 模块）。 */
-    private val sourceRoots = listOf(
+    /** Mochi 约束只适用于 Android 正式页面（路径相对 `app` 模块）。 */
+    private val androidUiRoots = listOf(
         File("src/main/java"),
         File("../core/designsystem/src/main/java"),
     )
@@ -38,8 +38,9 @@ class MochiUiConventionTest {
     )
 
     @Test
-    fun `main 源集不许 import Material`() {
-        val offenders = sourceRoots
+    fun `Android 正式界面和共享样例不引入 Material`() {
+        val sharedUiRoots = listOf(File("../shared/src/commonMain/kotlin"), File("../shared/src/iosMain/kotlin"))
+        val offenders = (androidUiRoots + sharedUiRoots)
             .filter { it.isDirectory }
             .flatMap { root ->
                 root.walkTopDown()
@@ -54,8 +55,7 @@ class MochiUiConventionTest {
             .toList()
 
         assertTrue(
-            "界面里出现了 Material 的 import。界面一律用 Mochi（ui.feice.mochi.*），" +
-                "缺控件就基于 Mochi 的基础件自己拼：\n" + offenders.joinToString("\n"),
+            "界面里出现了 Material 的 import：\n" + offenders.joinToString("\n"),
             offenders.isEmpty(),
         )
     }
@@ -83,7 +83,7 @@ class MochiUiConventionTest {
     @Test
     fun `声明了 Composable 的文件必须用到 Mochi`() {
         val nonDrawingComposables = setOf("RechargeSheetHost.kt")
-        val offenders = sourceRoots
+        val offenders = androidUiRoots
             .filter { it.isDirectory }
             .flatMap { root ->
                 root.walkTopDown()
@@ -122,7 +122,7 @@ class MochiUiConventionTest {
     @Test
     fun `输入框的 value 不许是字面量`() {
         val literal = Regex("""^\s*value\s*=\s*"""")
-        val offenders = sourceRoots
+        val offenders = androidUiRoots
             .filter { it.isDirectory }
             .flatMap { root ->
                 root.walkTopDown()

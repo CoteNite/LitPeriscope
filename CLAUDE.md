@@ -25,12 +25,7 @@
 
 ## 构建与测试
 
-需要 **JDK 21**；Android SDK 路径写在 `local.properties` 的 `sdk.dir`（不入库）。
-
-```bash
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest :core:data:testDebugUnitTest :app:lintDebug --console=plain
-```
+环境与双端验证命令见 [`AGENTS.md`](AGENTS.md) 的「构建与测试」。
 
 Windows PowerShell 用 `.\gradlew.bat`。跑单个测试类：
 
@@ -52,9 +47,7 @@ Windows PowerShell 用 `.\gradlew.bat`。跑单个测试类：
 
 ## 硬约束
 
-界面一律用 Mochi、中文硬编码、`combine` 最多 5 条流、导航只用 `MochiTabScaffold` + `MochiNavHost`、
-「做完了」的判据是最外层用户能不能点到 —— 全部见 [`AGENTS.md`](AGENTS.md) 的「硬约束」与
-「这个仓库最常见的坏法是静默失效」。不要在本文重写一遍。
+界面、导航、状态和入口规则见 [`AGENTS.md`](AGENTS.md) 的「硬约束」与「这个仓库最常见的坏法是静默失效」。
 
 ## 提交
 

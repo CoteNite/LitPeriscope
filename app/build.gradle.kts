@@ -186,6 +186,7 @@ kotlin {
 }
 
 dependencies {
+    debugImplementation(project(":shared"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
     implementation(project(":core:model"))

@@ -168,9 +168,11 @@ app/src/main/java/com/luolit/app/
 ├── notify/     # 通知、定时刷新、广播接收
 └── login/      # 学校系统登录页（保留 WebView）
 core/
-├── model/                # 课表/考试/成绩快照模型、学期代码、绩点与成绩范围纯逻辑
-├── data/                 # 网络（LitHttp + LitApi）、解析、持久化、各业务端口
-└── designsystem/         # Mochi 主题 + Ionicons 图标语义层（含 LitPalette / CoursePalette）
+├── model/                # KMP 共享课表/考试/成绩快照模型；平台规则按 source set 分层
+├── data/                 # Android 网络（LitHttp + LitApi）、解析、持久化、各业务端口
+└── designsystem/         # Android Mochi 主题 + Ionicons 图标语义层
+shared/                   # Compose Multiplatform 共享样例界面，依赖 core:model
+iosApp/                   # iOS 26+ 宿主与模拟器 UI 冒烟测试
 docs/                     # 文档索引：README / ARCHITECTURE / DEFECTS / HISTORY / PERFORMANCE / NAMING / ROADMAP
 ```
 

@@ -102,12 +102,27 @@ class FileSnapshotStorageTest {
     }
 
     @Test
-    fun `旧快照缺新增字段时仍能读回并重算`() {
+    fun `旧快照缺新增字段时仍能读取课表并重算成绩`() {
         val file = File(temp.root, "legacy.json")
         file.writeText(
             """
             {
               "data": {
+                "weeks": [
+                  {
+                    "no": 1,
+                    "monday": "2026-09-07",
+                    "sunday": "2026-09-13",
+                    "days": [{"date": "2026-09-07", "weekday": 1}],
+                    "lessons": [
+                      {
+                        "date": "2026-09-07", "weekday": 1, "startTime": "08:00", "endTime": "09:40",
+                        "startSection": 1, "endSection": 2, "periods": 2,
+                        "course": "高等数学", "teacher": "张老师", "place": "A101"
+                      }
+                    ]
+                  }
+                ],
                 "grades": {
                   "terms": [
                     {
@@ -131,6 +146,11 @@ class FileSnapshotStorageTest {
         assertNotNull(restored)
         assertEquals("李小明", restored!!.user.name)
         assertEquals(0, restored.data.currentWeek)
+        val lesson = restored.data.weeks.single().lessonsOn("2026-09-07").single()
+        assertEquals("高等数学", lesson.course)
+        assertEquals("08:00", lesson.startTime)
+        assertEquals("A101", lesson.place)
+        assertEquals(0, lesson.week)
         assertEquals(1, restored.data.grades.stat.courses)
         assertEquals(91.0, restored.data.grades.stat.avg!!, 1e-6)
     }

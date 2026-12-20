@@ -6,5 +6,9 @@
             android:exported="true"
             android:label="原生界面预览"
             android:theme="@style/Theme.LitKb" />
+        <activity
+            android:name=".debug.SharedTimetableActivity"
+            android:exported="true"
+            android:theme="@style/Theme.LitKb" />
     </application>
 </manifest>
