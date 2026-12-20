@@ -792,7 +792,7 @@ Mochi 的指示器才会跟着请求收放，而不是调用完立刻收起。
 
 [Issue #2](https://github.com/CoteNite/LitPeriscope/issues/2) 只验证工具链和离线样例，不是 TestFlight 交付。
 在配有 JDK 21 和 Xcode 27.0 的 Apple Silicon Mac 打开 `iosApp/iosApp.xcodeproj`，选择 `iosApp` scheme 和 iPhone 模拟器，执行 **Test**。
-[CI](../.github/workflows/ci.yml) 在 iPhone 17（iOS 27.0）跑同一条测试；宿主最低版本是 iOS 26.0。
+[CI](../.github/workflows/ci.yml) 在 iPhone 17（iOS 27.2）跑同一条测试，宿主最低版本是 iOS 26.0。
 两种方式都不需要学校账户、校园网络或签名秘密。iOS 宿主走 `UIScene` 生命周期。
 样例包使用独立的 bundle ID 与固定版本元数据，只用于模拟器验收。
 

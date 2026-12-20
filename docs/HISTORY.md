@@ -36,3 +36,5 @@
 
 D1–D6、D8–D9、D15–D22、D26 都有对应的回归测试；D7 / D10 是发布流程与本机环境，
 D21 / D23 / D24 是删除死代码或纯搬移，D25 保留 `EventConsumerTest` 的消费者守卫，都没有新增测试。
+
+- iOS CI 的 XCTest 用例通过后，作业仍等到超时。切换到预装的 iOS 27.2 模拟器，并单独限定 XCTest 步骤时长，给结果上传留出时间。[托管镜像故障](https://github.com/actions/runner-images/issues/15553)
