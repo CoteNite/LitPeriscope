@@ -176,7 +176,7 @@ IDE 与 ktlint 直接读取，不在本文档重复。
 ## 9. UI 语言：Android 正式界面用 Mochi
 
 **两端都不使用 `androidx.compose.material` / `androidx.compose.material3`。**
-Android 正式页面使用 Mochi（`ui.feice.mochi.*`）。双端课表样例使用 Compose Foundation，因为 Mochi 没有 iOS 构件。
+Android 正式页面使用 Mochi（`ui.feice.mochi.*`）。共享课表使用 Compose Foundation，因为 Mochi 没有 iOS 构件。
 
 为什么这不是洁癖：
 

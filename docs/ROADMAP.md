@@ -12,7 +12,7 @@ Vue 源码与 M3E 主题已删除，学校登录页保留 WebView。
 
 | 层 | 状态 | 说明 |
 |---|---|---|
-| 构建 | Android + iOS 模拟器样例 | [CI 和本地验证](ARCHITECTURE.md#ios-样例验证)，不替换 Android 正式页面 |
+| 构建 | Android + iOS | [CI、本地和真机验收](ARCHITECTURE.md#ios-教务课表验收) |
 | 设计系统 | 完成 | mochi-compose 0.3 + mochi-icons。`LitTheme` 只做深浅翻译，`LitIcons` 收语义名 |
 | 核心模型 | 完成 | `:core:model` KMP 共享课表/考试/成绩快照模型，Android 专属统计规则按 source set 保留 |
 | 持久化 | 完成 | `:core:data` 的 `SnapshotStorage` / `FileSnapshotStorage` / `SnapshotRecalculator` |
@@ -26,7 +26,7 @@ Vue 源码与 M3E 主题已删除，学校登录页保留 WebView。
 :core:model             KMP 共享模型（commonMain + Android 专属规则）
 :core:data              Android 网络、认证、解析、持久化、仓库实现
 :core:designsystem      Android Mochi 主题 + 图标语义层 + 共用色板
-:shared                 Compose Multiplatform 共享样例界面
+:shared                 Compose Multiplatform 周课表、教务会话和缓存规则
 iosApp/                 iOS 26+ Xcode 宿主与模拟器 UI 冒烟测试
 ```
 
@@ -111,8 +111,8 @@ iosApp/                 iOS 26+ Xcode 宿主与模拟器 UI 冒烟测试
 
 ## 四、页面「算做完」的标准
 
-双端课表样例以 [Issue #2 的模拟器验收](ARCHITECTURE.md#ios-样例验证) 为准。
-Android 正式新页面照此对齐（与 `ARCHITECTURE.md` 第 9 节同一套）：
+双端共享课表以 [#3 的验收步骤](ARCHITECTURE.md#ios-教务课表验收) 为准。Android 正式入口切换前需完成双端验收。
+Android 正式新页面亦遵循 `ARCHITECTURE.md` 第 9 节：
 
 1. UI 状态与 mapper 有纯单测（不碰 Android 框架）。
 2. 至少浅色、深色、大字号三个 `@Preview`。

@@ -120,7 +120,8 @@ core/
 └── designsystem/   Android Mochi 主题 + Ionicons 图标语义层（LitIcons / LitIcon / LitIconTile）
 
 shared/
-└── Compose Multiplatform 共享样例界面与固定数据，依赖 core:model
+├── commonMain/    Compose Multiplatform 课表、账户设置、教务会话与缓存规则，依赖 core:model
+└── iosMain/       WKWebView 手动登录、URLSession 只读取数、Keychain 会话和本机缓存
 
 iosApp/
 └── iOS 26+ 宿主与 TimetableSmokeTests
@@ -145,8 +146,8 @@ iosApp/
 **退回明文而不是丢弃**——cookie 丢了等于每次打开都要重新登录，那比明文更糟。
 
 Gradle 模块依赖方向是 **app → core:data → core:model**，以及 **app → core:designsystem**；
-样例走 **app（仅 debug）/ iosApp → shared → core:model**。两端用同一个 `Week` / `Lesson`、同一份固定数据和界面；
-Android 正式页面仍用 Mochi，快照字段与存储格式不变。
+共享课表走 **iosApp → shared → core:model**，Android debug 样例也使用共享的 `Week` / `Lesson` 和课程呈现。
+Android 正式页面继续用 Mochi，沿用现有快照和偏好格式。
 `feature/` 是 `:app` 内的包，不是独立 Gradle 模块。`:core:designsystem` 不依赖任何业务模块，
 `:core:data` 不依赖 app 或 `TaskViewModel`。反向依赖不允许：
 
@@ -186,7 +187,8 @@ Android 正式页面仍用 Mochi，快照字段与存储格式不变。
 
 ### 2.2 导航：标签页 + 推入式二级页
 
-共享样例单独启动，不进入 Android 的正式导航栈，入口见 [iOS 样例验证](#ios-样例验证)。
+iOS 正式入口为共享周课表，账户设置和首页都可打开学校登录页。登录页使用原生导航控制器呈现；
+取消会回到原页和缓存。Android debug 样例独立启动，双端验收见 [iOS 教务课表验收](#ios-教务课表验收)。
 
 导航不用自建的 `HorizontalPager` + 底部条，而是 Mochi 的两层结构：
 
@@ -496,6 +498,17 @@ tone 1/2 展开后不再显示今天的时间轴：今天的课都结束了，�
 
 只读态**不自动重试**：cookie 已经没了，定时刷新只会白费一次往返，还会把「刷新失败」的叉号闪给用户看。
 
+#### iOS 共享课表
+
+`EduTimetableController` 只提交当前教务会话成功取得的课表，课表请求独立于成绩和考试。
+手动登录先由学校受保护页面确认再接收会话。学校成功返回新会话的课表前，先前课表仍标为只读。
+同一会话只更新已查询周，未重查的周保留原更新时间。换会话不合并先前课表；即使查询返回空课表，也整份替换旧会话缓存。
+并发手动登录按验证发起代际提交，较早的验证不能覆盖较晚的登录结果或退出动作。
+
+iOS 使用无痕 `WKWebView` 打开学校页面。应用不读取密码，只接收适用于教务接口的 Cookie，并用设备绑定的 Keychain 保存。
+课表与成功时间写入不参与系统备份的本机账号目录。自动刷新仅在前台按开关和数据更新时间判断；
+有缓存且关闭自动刷新时不发起请求，首次无缓存且已登录时仍可加载。
+
 ### 3.8 状态卡：两支分支，一个「现在」
 
 顶部那张卡分两支：今天有课时是**时间轴**，空闲时是**下次上课**。它们共用 `ScheduleRow`，
@@ -788,16 +801,23 @@ Mochi 的指示器才会跟着请求收放，而不是调用完立刻收起。
   本机把缓存放在别处时自己 `export GRADLE_USER_HOME=<路径>` —— **具体路径不写进仓库**。
 - Robolectric 的缓存目录由 `lit.tools.dir`（默认 `../tools`）推导；目录不存在时回退到默认缓存，不影响 clone 者。
 
-### iOS 样例验证
+### iOS 教务课表验收
 
-[Issue #2](https://github.com/CoteNite/LitPeriscope/issues/2) 只验证工具链和离线样例，不是 TestFlight 交付。
-在配有 JDK 21 和 Xcode 27.0 的 Apple Silicon Mac 打开 `iosApp/iosApp.xcodeproj`，选择 `iosApp` scheme 和 iPhone 模拟器，执行 **Test**。
-[CI](../.github/workflows/ci.yml) 在 Apple Silicon `macos-26` 上用 Xcode 26.6 和 iPhone 17（iOS 26.5）跑同一条测试，宿主最低版本是 iOS 26.0。
-两种方式都不需要学校账户、校园网络或签名秘密。iOS 宿主走 `UIScene` 生命周期。
-样例包使用独立的 bundle ID 与固定版本元数据，只用于模拟器验收。
+在配有 JDK 21 的 Apple Silicon Mac 打开 `iosApp/iosApp.xcodeproj`，选择 `iosApp` scheme。
+[CI](../.github/workflows/ci.yml) 使用 Xcode 26.6 和 iOS 26.5 的 iPhone 17 模拟器跑 **Test**，宿主最低版本为 iOS 26.0。
+模拟器测试覆盖 [#2](https://github.com/CoteNite/LitPeriscope/issues/2) 的离线样例和 [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 的正式账户入口，
+无需学校账户或签名。应用日常启动进入正式周课表。Debug 可用启动参数 `--sample-timetable` 打开固定样例。
+Android 安装 debug APK 后，可用 `adb shell am start -n com.luolit.lite/com.luolit.app.debug.SharedTimetableActivity` 打开同一份样例。
 
-Android 可在安装 debug APK 后运行 `adb shell am start -n com.luolit.lite/com.luolit.app.debug.SharedTimetableActivity`。
-样例不读取已登录的账户和课表缓存，不进入 Android release APK。
+真实链路验收需要由维护者选择开发团队，将 `iosApp` 安装到 iOS 26+ 的 iPhone，使用获授权的教务账户：
+
+1. 从周课表或账户设置打开学校登录页，人工输入凭据，登录后点「完成」。核对课程、节次、时间、教室，手动刷新并切周、回到本周。
+2. 关闭自动刷新，记录上次成功更新时间。让设备断网并结束应用，重新打开后核对只读提示、课程、切周及更新时间。
+3. 会话失效后刷新应提示重新登录；取消登录后核对先前课表。若有第二个获授权的账户，登录后核对先前课程未混入新课表。
+4. 确认两种退出的范围。「退出并清除教务账户」后课表可只读浏览且停止自动刷新，「完全退出」回到初始入口。
+
+双端验收通过后才能切换 Android 正式入口。Android 升级验收以保留原安装身份覆盖安装为准，
+核对旧课表、手动考试和网盘配置仍能读取。iOS 手动考试和 WebDAV 的取数与编辑由后续各功能迁移提供。
 
 ### 模拟器（x86_64 AVD）调试
 
@@ -829,7 +849,11 @@ adb shell am force-stop com.luolit.lite   # 改完必须重启进程，prefs 是
   「有缓存 + 无 cookie + 失效标记」的现场，断言阶段、只读标记、写操作是否被拦、刷新是否改成拉登录。
 - 规则：**新增纯函数先写测试**；`TermCode` / `WeekAnchor` / `Gpa` 这类被多处复用的规则，改动必须同步补用例。
 - 与外部系统对齐的算法（绩点口径、周次推算）要用**真实数据做夹具**，只测自己编的例子会漏掉口径差异。
-- `TimetableSmokeTests` 在 iPhone 模拟器验证首节课程、时间和教室可见；Android 正式界面的版式和动效仍靠真机验证。
+- `TimetableSmokeTests` 在 iPhone 模拟器验证共享样例和正式账户入口，运行不依赖教务账户。
+- `SchoolTimetableServiceTest` 的合成夹具遵循 Android `LitApi.calendar` / `monthWeekMap` 的字段约定，
+  会话夹具包含学校受保护页面已观察到的未登录跳转。真实课表字段和登录仍需用授权账号真机验收。
+- `EduTimetableControllerTest` 从共享状态和用户动作验证会话失效、换号及在途响应隔离、落盘后离线冷启动、刷新开关和退出范围。
+- `StoreTest` 和 `LogoutScopeTest` 回归 Android 既有课表及手动考试格式、教务退出与完全退出的范围。
 - WebDAV 那一路**不碰网络**：`WebDavClient` 吃一个 `DavTransport`，单测里换成假的实现喂状态码，把 401/403/410/404 与「PROPFIND 不支持时回退 GET」这些真机上很难造的分支全覆盖；同步包另有「序列化结果里不含 `JSESSIONID`」的断言把「不传凭据」锁死。
 
 ## 7. 技术债与已知风险
@@ -899,7 +923,8 @@ adb shell am force-stop com.luolit.lite   # 改完必须重启进程，prefs 是
   - 想让它出现在标签栏：在 `NavPage` 里加一项，`NativeApp` 的 `when (pages.getOrNull(index))`
     里加对应分支，并在 `SettingsRows.leadingIcon()` 补 `pages-<key>`。页面显隐由「页面设置」管，
     用户自己开关；概览与课表固定显示。
-- **加数据字段**：先看 `LitApi` 原始 `JsonObject`，字段映射集中在 `DataService.toLesson/toExam`，模型加字段后 `Snapshot` 序列化会自动兼容旧快照（`ignoreUnknownKeys`）。
+- **加数据字段**：课表字段由 `SchoolLesson.parse` 统一映射，教务考试字段见 `DataService.toExam`。
+  模型新字段给出默认值，旧 `Snapshot` 仍可读取。
 - **加主题**：见第 4 节。
 - **换数据来源**（如同接口的另一个部署）：`LitApi.BASE` 与 `UA` 是唯一出口，抽成构造参数即可。
 - **加图标**：只在 `LitIcons` 里加一个常量，页面不写字符串。加完跑 `LitIconsTest` ——

@@ -116,6 +116,36 @@ class StoreTest {
     }
 
     @Test
+    fun `已安装版本的课表缓存和手动考试仍可读取`() {
+        val snapshot = File(context.filesDir, "snapshot.json")
+        val exams = File(context.filesDir, "manual-exams.json")
+        prefs.edit().clear().putInt("snapSchema", 2).putLong("dataAt", 1797394800000L).commit()
+        try {
+            snapshot.writeText(
+                """{"data":{"weeks":[{"no":14,"monday":"2026-12-14","sunday":"2026-12-20",
+                    "days":[{"date":"2026-12-14","weekday":1}],"lessons":[{"date":"2026-12-14","weekday":1,
+                    "startTime":"09:00","endTime":"10:40","startSection":1,"endSection":2,"periods":2,
+                    "course":"旧版课表夹具","teacher":"","place":"教一楼 101"}]}]}}""",
+            )
+            exams.writeText(
+                """[{"id":"legacy-exam","date":"2026-12-21","startTime":"09:00","endTime":"10:40",
+                    "course":"旧版手动考试夹具","place":"待定","manual":true}]""",
+            )
+
+            val reopened = Store(context)
+            val lesson = reopened.readSnapshot()?.data?.weeks?.single()?.lessonsOn("2026-12-14")?.single()
+            assertEquals("旧版课表夹具", lesson?.course)
+            assertEquals("教一楼 101", lesson?.place)
+            assertEquals("旧版手动考试夹具", reopened.readManualExams().single().course)
+            assertEquals(1797394800000L, reopened.dataAt)
+        } finally {
+            snapshot.delete()
+            exams.delete()
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun `快照写入失败不推进刷新时间或缓存版本`() {
         prefs.edit().clear().commit()
         val store = Store(context)

@@ -7,6 +7,7 @@ import com.luolit.app.core.model.GradeStats
 import com.luolit.app.core.model.GradeTerm
 import com.luolit.app.core.model.Grades
 import com.luolit.app.core.model.Lesson
+import com.luolit.app.core.model.SchoolLesson
 import com.luolit.app.core.model.Snapshot
 import com.luolit.app.core.model.Span
 import com.luolit.app.core.model.Term
@@ -14,6 +15,7 @@ import com.luolit.app.core.model.TermCode
 import com.luolit.app.core.model.TimetableData
 import com.luolit.app.core.model.User
 import com.luolit.app.core.model.Week
+import com.luolit.app.core.model.WeekAnchor
 import com.luolit.app.core.model.WeekDay
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -25,6 +27,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toKotlinLocalDate
 import kotlinx.serialization.json.JsonObject
 import com.luolit.app.core.data.net.ApiException
 import com.luolit.app.core.data.net.LitApi
@@ -48,7 +52,7 @@ object DataService {
     private const val EXAM_CONCURRENCY = 6
 
     /** 周一锚点：周六、周日算作下一周。实现在 [WeekAnchor]，小组件共用同一份。 */
-    fun anchorMonday(today: LocalDate): LocalDate = WeekAnchor.anchorMonday(today)
+    fun anchorMonday(today: LocalDate): LocalDate = WeekAnchor.anchorMonday(today.toKotlinLocalDate()).toJavaLocalDate()
 
     data class RefreshResult(val snapshot: Snapshot, val refreshedExamTerms: Set<String>) {
         fun withCachedExams(cached: Snapshot?): Snapshot {
@@ -221,7 +225,7 @@ object DataService {
         return arrayOf(days.min(), days.max())
     }
 
-    private fun termStart(termCode: String): LocalDate? = TermCode.startOf(termCode)
+    private fun termStart(termCode: String): LocalDate? = TermCode.startOf(termCode)?.toJavaLocalDate()
 
     fun termLabel(code: String): String = TermCode.label(code)
 
@@ -242,7 +246,7 @@ object DataService {
             val counts = HashMap<LocalDate, Int>()
             for (lesson in list) {
                 val lessonDate = LocalDate.parse(lesson.date)
-                val monday = lessonDate.minusDays((lessonDate.dayOfWeek.value - 1).toLong())
+                val monday = WeekAnchor.mondayOf(lessonDate.toKotlinLocalDate()).toJavaLocalDate()
                 counts[monday] = (counts[monday] ?: 0) + 1
             }
             // 一周里同一天可能有多节课，取开课最多的那天当这周的周一。
@@ -275,7 +279,7 @@ object DataService {
         // 一次日历请求的区间可能跨学期，沿用循环变量会把 2025 年 6 月的考试
         // 标成 2025-2026 第二学期，用户按学期筛选时就找不到它。
         val term = runCatching { LocalDate.parse(date) }.getOrNull()
-            ?.let { TermCode.ofDate(it) }
+            ?.let { TermCode.ofDate(it.toKotlinLocalDate()) }
             ?: termCode
         return Exam(
             date = date,
@@ -290,51 +294,7 @@ object DataService {
         )
     }
 
-    private fun toLesson(row: JsonObject): Lesson? {
-        if (LitApi.str(row, "lx") != "kb") return null
-        val rawDay = LitApi.str(row, "qsrq")
-        val code = LitApi.str(row, "jcdm")
-        if (rawDay.length < 10 || code.isEmpty()) return null
-        val day = runCatching { LocalDate.parse(rawDay.substring(0, 10)) }.getOrNull() ?: return null
-        val se = parseSections(code)
-        if (se[0] == 0) return null
-
-        val xq = LitApi.str(row, "xq")
-        return Lesson(
-            date = day.toString(),
-            weekday = if (TermCode.isDigits(xq)) xq.toInt() else day.dayOfWeek.value,
-            startTime = shorten(LitApi.str(row, "qssj")),
-            endTime = shorten(LitApi.str(row, "jssj")),
-            startSection = se[0],
-            endSection = se[1],
-            periods = maxOf(1, se[1] - se[0] + 1),
-            course = LitApi.str(row, "kcmc"),
-            teacher = LitApi.str(row, "teaxms"),
-            place = placeOf(LitApi.str(row, "jxcdmc"), LitApi.str(row, "xqmc")),
-            week = LitApi.int(row, "zc"),
-        )
-    }
-
-    private fun placeOf(room: String, campus: String): String = when {
-        campus.isNotEmpty() && room.isNotEmpty() && !room.contains(campus) -> "$campus $room"
-        room.isNotEmpty() -> room
-        else -> if (campus.isEmpty()) "地点待定" else campus
-    }
-
-    private fun parseSections(code: String): IntArray {
-        val digits = TermCode.digits(code)
-        return when {
-            digits.length >= 4 -> intArrayOf(
-                digits.substring(0, 2).toIntOrNull() ?: 0,
-                digits.substring(2, 4).toIntOrNull() ?: 0,
-            )
-            digits.length == 2 -> {
-                val n = digits.toIntOrNull() ?: 0
-                intArrayOf(n, n)
-            }
-            else -> intArrayOf(0, 0)
-        }
-    }
+    private fun toLesson(row: JsonObject): Lesson? = SchoolLesson.parse(strict = false) { LitApi.str(row, it) }?.lesson
 
     // -- 成绩 -------------------------------------------------------------- //
 

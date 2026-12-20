@@ -1,11 +1,10 @@
 package com.luolit.app.core.model
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 
 /** 教务学期代码的解析、归一化、标签与日期推算。 */
 object TermCode {
-    fun digits(value: String): String = value.filter { it in '0'..'9' }
-
     fun isDigits(value: String): Boolean = value.isNotEmpty() && value.all { it.isDigit() }
 
     private data class Parts(val startYear: Int, val half: Int)
@@ -16,7 +15,7 @@ object TermCode {
         val chunks = text.split("-")
         if (chunks.size == 3) {
             if (!isDigits(chunks[0]) || (chunks[2] != "1" && chunks[2] != "2")) return null
-            return Parts(chunks[0].toInt(), chunks[2].toInt())
+            return Parts(chunks[0].toIntOrNull() ?: return null, chunks[2].toInt())
         }
         if (chunks.size == 1 && text.length == 6 && isDigits(text)) {
             val year = text.substring(0, 4).toIntOrNull() ?: return null
@@ -54,7 +53,8 @@ object TermCode {
         val (start, _, half) = match.destructured
         val short = start.toInt() % 100
         val next = (start.toInt() + 1) % 100
-        return "%02d–%02d %s".format(short, next, if (half == "1") "秋" else "春")
+        val season = if (half == "1") "秋" else "春"
+        return "${short.toString().padStart(2, '0')}–${next.toString().padStart(2, '0')} $season"
     }
 
     fun labelFrom(name: String): String {
@@ -64,16 +64,16 @@ object TermCode {
     }
 
     fun ofDate(date: LocalDate): String {
-        val month = date.monthValue
+        val month = date.month.number
         val startYear = if (month >= 8) date.year else date.year - 1
         val half = if (month >= 8 || month <= 1) 1 else 2
-        return "%04d0%d".format(startYear, half)
+        return "${startYear.toString().padStart(4, '0')}0$half"
     }
 
     fun startOf(code: String): LocalDate? {
         val p = parts(code) ?: return null
         val year = if (p.half == 1) p.startYear else p.startYear + 1
-        return runCatching { LocalDate.of(year, if (p.half == 1) 8 else 2, 1) }.getOrNull()
+        return runCatching { LocalDate(year, if (p.half == 1) 8 else 2, 1) }.getOrNull()
     }
 
     private fun order(key: String): Long {

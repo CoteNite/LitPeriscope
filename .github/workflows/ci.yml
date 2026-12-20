@@ -31,9 +31,9 @@ jobs:
         run: |
           ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug \
             :core:model:testAndroidHostTest :core:data:testDebugUnitTest \
-            :core:designsystem:testDebugUnitTest --no-daemon --console=plain
+            :core:designsystem:testDebugUnitTest :shared:testAndroidHostTest --no-daemon --console=plain
 
-  verify-ios-sample:
+  verify-ios:
     # xcode-27 的托管模拟器启动后持续占用 runner：https://github.com/actions/runner-images/issues/15553
     runs-on: macos-26
     timeout-minutes: 45
@@ -56,7 +56,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/LitTimetableDerivedData" \
             build-for-testing
 
-      - name: 启动 iPhone 17 模拟器并检查课表内容
+      - name: 启动 iPhone 17 模拟器并检查课表与账户入口
         timeout-minutes: 30
         shell: bash
         run: |
@@ -84,14 +84,14 @@ jobs:
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
             -destination "platform=iOS Simulator,id=$udid" -destination-timeout 180 \
             -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/LitTimetableDerivedData" \
-            -only-testing:iosAppUITests/TimetableSmokeTests/testShowsSampleWeek \
+            -only-testing:iosAppUITests/TimetableSmokeTests \
             -resultBundlePath "$result_path" test-without-building
 
       - name: 确认课表冒烟用例通过
         shell: bash
         run: |
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/LitTimetableSmoke.xcresult" \
-            | jq -e '.passedTests == 1 and .totalTestCount == 1'
+            | jq -e '.passedTests == 2 and .totalTestCount == 2'
 
       - name: 上传 iOS 冒烟测试结果
         if: ${{ !cancelled() }}

@@ -5,6 +5,7 @@ final class TimetableSmokeTests: XCTestCase {
     func testShowsSampleWeek() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["--sample-timetable"]
         app.launch()
 
         let title = app.descendants(matching: .any)
@@ -15,5 +16,18 @@ final class TimetableSmokeTests: XCTestCase {
             let text = app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
             XCTAssertTrue(text.wait(for: \.isHittable, toEqual: true, timeout: 5), "样例文字不可见：\(label)")
         }
+    }
+
+    @MainActor
+    func testOfficialEntryCanOpenAccountSettings() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+
+        let account = app.buttons["账户设置"].firstMatch
+        XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        account.tap()
+        XCTAssertTrue(app.buttons["登录教务"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["完全退出"].firstMatch.exists)
     }
 }

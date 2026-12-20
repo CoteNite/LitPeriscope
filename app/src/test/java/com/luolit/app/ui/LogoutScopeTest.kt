@@ -2,10 +2,11 @@ package com.luolit.app.ui
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.luolit.app.data.AppContainer
+import com.luolit.app.core.model.Exam
 import com.luolit.app.core.model.Snapshot
 import com.luolit.app.core.model.TimetableData
 import com.luolit.app.core.model.User
+import com.luolit.app.data.AppContainer
 import com.luolit.app.data.Store
 import com.luolit.app.model.Phase
 import com.luolit.app.model.PowerUiState
@@ -19,11 +20,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 「退出登录」与「完全退出」的边界。
- *
- *  - **退出登录**：只清两个账户的登录态，缓存 / WebDAV 配置 / 设备偏好全留，
- *    **不回初始登录页**（用户说「有 webdav 还是能用的」）。
- *  - **完全退出**：连 WebDAV 配置一起清，回初始登录页。
+ * 「退出并清除教务账户」保留缓存、手动考试与网盘配置。
+ * 「完全退出」清除本机账号数据及网盘配置，保留设备偏好。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -44,20 +42,30 @@ class LogoutScopeTest {
         store.session.cookie = "JSESSIONID=JW"
         store.session.cardCookie = "JSESSIONID=CARD"
         store.session.zhydCookie = "JSESSIONID=POWER"
+        // 此用例只验证退出范围，不让冷启动补刷校外服务并改写会话。
+        val now = System.currentTimeMillis()
+        store.cardAt = now
+        store.powerAt = now
+        store.checkinLastAt = now
         store.powerBuilding = "子衿公寓"
         store.powerRoom = "子衿楼-220"
         store.powerKwh = "116.07"
         store.powerMoney = "65.00"
         store.writeSnapshot(Snapshot(data = TimetableData(), user = User("李小明", "B24000001")))
+        store.writeManualExams(
+            listOf(Exam("2026-12-21", "09:00", "10:40", "手动考试夹具", "待定", manual = true, id = "fixture")),
+        )
+        store.preference.dynamicColor = false
         store.preference.davServer = "https://dav.jianguoyun.com/dav/"
         store.preference.davUser = "me@example.com"
         store.preference.davPassword = "app-pass"
+        store.preference.davAutoUpload = false
         container = AppContainer(store)
         return TaskViewModel(container)
     }
 
     @Test
-    fun `退出登录只清账号 保留缓存与网盘配置且不回登录门`() {
+    fun `分别退出教务和统一身份仍保留教务缓存与网盘配置`() {
         val vm = seeded()
         vm.logoutEdu()
         vm.logoutSso()
@@ -77,6 +85,20 @@ class LogoutScopeTest {
         // **不回初始登录页**
         assertFalse("退出登录不该回初始页", container.edu.ui.value.phase == Phase.NeedLogin)
         assertTrue("退出后应进只读浏览", container.edu.ui.value.readOnly)
+    }
+
+    @Test
+    fun `退出并清除教务账户保留手动考试且停止自动刷新`() {
+        val vm = seeded()
+        store.preference.autoEduRefreshOn = true
+
+        vm.logoutEdu()
+
+        val reopened = Store(context)
+        assertFalse(reopened.preference.autoEduRefreshOn)
+        assertEquals("手动考试夹具", reopened.readManualExams().single().course)
+        assertTrue(reopened.readSnapshot() != null)
+        assertTrue(reopened.session.cardBound)
     }
 
     @Test
@@ -103,6 +125,8 @@ class LogoutScopeTest {
         assertFalse(store.preference.davHasPassword)
         assertEquals(Phase.NeedLogin, container.edu.ui.value.phase)
         assertEquals(null, store.readSnapshot())
+        assertTrue(store.readManualExams().isEmpty())
+        assertFalse(store.preference.dynamicColor)
     }
 
     private fun assertNotNullSnapshot(s: Snapshot?) {
