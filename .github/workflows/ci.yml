@@ -56,13 +56,14 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/LitTimetableDerivedData" \
             build-for-testing
 
-      - name: 启动 iPhone 17 模拟器并检查课表与账户入口
+      - name: 在独立 iPhone 17 模拟器验证课表、账户入口和完全退出
         timeout-minutes: 30
         shell: bash
         run: |
-          udid="$(xcrun simctl list devices available --json | jq -er '
-            [(.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-5"] // [])[]
-             | select(.name == "iPhone 17" and .isAvailable) | .udid][0]')"
+          udid="$(xcrun simctl create 'LitTimetable CI' \
+            com.apple.CoreSimulator.SimDeviceType.iPhone-17 \
+            com.apple.CoreSimulator.SimRuntime.iOS-26-5)"
+          trap 'xcrun simctl shutdown "$udid" || true; xcrun simctl delete "$udid"' EXIT
           xcrun simctl bootstatus "$udid" -b
 
           # bootstatus 返回后仍可能在进行高负载的系统初始化。
@@ -81,17 +82,18 @@ jobs:
           done
 
           result_path="$RUNNER_TEMP/LitTimetableSmoke.xcresult"
-          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
-            -destination "platform=iOS Simulator,id=$udid" -destination-timeout 180 \
-            -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/LitTimetableDerivedData" \
-            -only-testing:iosAppUITests/TimetableSmokeTests \
-            -resultBundlePath "$result_path" test-without-building
+          TEST_RUNNER_LUOLIT_TEST_CLEAN_SIMULATOR=1 \
+            xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+              -destination "platform=iOS Simulator,id=$udid" -destination-timeout 180 \
+              -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/LitTimetableDerivedData" \
+              -only-testing:iosAppUITests/TimetableSmokeTests \
+              -resultBundlePath "$result_path" test-without-building
 
       - name: 确认课表冒烟用例通过
         shell: bash
         run: |
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/LitTimetableSmoke.xcresult" \
-            | jq -e '.passedTests == 2 and .totalTestCount == 2'
+            | jq -e '.passedTests == 3 and .totalTestCount == 3'
 
       - name: 上传 iOS 冒烟测试结果
         if: ${{ !cancelled() }}

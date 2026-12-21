@@ -808,9 +808,10 @@ Mochi 的指示器才会跟着请求收放，而不是调用完立刻收起。
 ### iOS 教务课表验收
 
 在配有 JDK 21 的 Apple Silicon Mac 打开 `iosApp/iosApp.xcodeproj`，选择 `iosApp` scheme。
-[CI](../.github/workflows/ci.yml) 使用 Xcode 26.6 和 iOS 26.5 的 iPhone 17 模拟器跑 **Test**，宿主最低版本为 iOS 26.0。
-模拟器测试覆盖 [#2](https://github.com/CoteNite/LitPeriscope/issues/2) 的离线样例和 [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 的正式账户入口，
-无需学校账户或签名。应用日常启动进入正式周课表。Debug 可用启动参数 `--sample-timetable` 打开固定样例。
+[CI](../.github/workflows/ci.yml) 使用 Xcode 26.6，每次新建 iOS 26.5 的 iPhone 17 模拟器，宿主最低版本为 iOS 26.0。
+冒烟测试覆盖 [#2](https://github.com/CoteNite/LitPeriscope/issues/2) 的离线样例和 [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 的正式账户入口。
+「确认完全退出」仅在 CI 新建的模拟器中执行；在真机或本地现有模拟器运行默认 **Test** 不会自动确认退出。
+应用日常启动进入正式周课表。Debug 可用启动参数 `--sample-timetable` 打开固定样例。
 Android 安装 debug APK 后，可用 `adb shell am start -n com.luolit.lite/com.luolit.app.debug.SharedTimetableActivity` 打开同一份样例。
 
 真实链路验收需要由维护者选择开发团队，将 `iosApp` 安装到 iOS 26+ 的 iPhone，使用获授权的教务账户：
@@ -854,7 +855,7 @@ adb shell am force-stop com.luolit.lite   # 改完必须重启进程，prefs 是
   「有缓存 + 无 cookie + 失效标记」的现场，断言阶段、只读标记、写操作是否被拦、刷新是否改成拉登录。
 - 规则：**新增纯函数先写测试**；`TermCode` / `WeekAnchor` / `Gpa` 这类被多处复用的规则，改动必须同步补用例。
 - 与外部系统对齐的算法（绩点口径、周次推算）要用**真实数据做夹具**，只测自己编的例子会漏掉口径差异。
-- `TimetableSmokeTests` 在 iPhone 模拟器验证共享样例、正式账户入口和完全退出后返回周课表，运行不依赖教务账户。
+- `TimetableSmokeTests` 验证共享样例与正式账户入口；在 CI 新建的模拟器上另验证完全退出后返回周课表，不依赖教务账户。
 - `SchoolTimetableServiceTest` 的合成夹具遵循 Android `LitApi.calendar` / `monthWeekMap` 的字段约定，
   会话夹具覆盖未登录跳转、维护页和已确认的空日历。真实课表字段和登录仍需用授权账号真机验收。
 - `EduTimetableControllerTest` 从共享状态和用户动作验证会话失效、换号及在途响应隔离、维护期间重新登录保留原会话和课表、
