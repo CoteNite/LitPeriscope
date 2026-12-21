@@ -165,6 +165,53 @@ class EduTimetableControllerTest {
     }
 
     @Test
+    fun `重新登录遇到维护页时保留原会话和课表`() = runTest {
+        val transport = SchoolTimetableTransport { request ->
+            val originalSession = request.cookieHeader == "JSESSIONID=fixture-a"
+            val body = when (request.path) {
+                SCHOOL_WELCOME_PATH -> if (originalSession) {
+                    """<html><script>var desktop = {"userName": "合成用户甲"};</script></html>"""
+                } else {
+                    "<html>系统维护中</html>"
+                }
+                SCHOOL_CALENDAR_PATH -> if (originalSession) {
+                    """[{"lx":"kb","qsrq":"2026-12-14","jcdm":"0102","qssj":"09:00",
+                         "jssj":"10:40","kcmc":"高等数学","jxcdmc":"教一楼 101"}]"""
+                } else {
+                    "[]"
+                }
+                "/new/curMonthXnxq?month=2026-12" -> """[{"rq":"2026-12-14","xnxqdm":"202601","zc":14}]"""
+                else -> error("Unexpected school path: ${request.path}")
+            }
+            SchoolTimetableResponse(200, body)
+        }
+        val source = SchoolTimetableService(transport, object : Clock {
+            override fun now() = updatedAt
+        })
+        val disk = FixtureDevice(directory.newFolder())
+        val controller = controller(source, disk)
+        assertTrue(controller.completeLogin("JSESSIONID=fixture-a"))
+        runCurrent()
+        assertEquals("高等数学", controller.state.value.selectedWeek?.lessons?.single()?.course)
+
+        val failure = runCatching { controller.completeLogin("JSESSIONID=fixture-b") }.exceptionOrNull()
+        runCurrent()
+        assertEquals(TimetableFailure.Kind.Unavailable, (failure as? TimetableFailure)?.kind)
+
+        val nextUpdate = Instant.parse("2026-12-16T04:00:00Z")
+        val reopened = controller(source, disk.reopen(), at = nextUpdate)
+        val restored = reopened.state.value
+        assertEquals(EduTimetableStatus.Ready, restored.status)
+        assertEquals("高等数学", restored.selectedWeek?.lessons?.single()?.course)
+        assertEquals(updatedAt, restored.updatedAt)
+
+        reopened.refresh()
+        runCurrent()
+        assertEquals(nextUpdate, reopened.state.value.updatedAt)
+        assertEquals("高等数学", reopened.state.value.selectedWeek?.lessons?.single()?.course)
+    }
+
+    @Test
     fun `取消正在确认的重新登录保留旧会话和课表`() = runTest {
         val source = FixtureSource()
         val disk = FixtureDevice(directory.newFolder())
@@ -298,7 +345,7 @@ class EduTimetableControllerTest {
     }
 
     private fun TestScope.controller(
-        source: FixtureSource,
+        source: TimetableSource,
         disk: FixtureDevice,
         at: Instant = updatedAt,
     ) = EduTimetableController(source, disk, disk, disk, backgroundScope, object : Clock {

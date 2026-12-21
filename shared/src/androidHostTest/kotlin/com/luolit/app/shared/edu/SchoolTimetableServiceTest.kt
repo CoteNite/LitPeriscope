@@ -174,6 +174,30 @@ class SchoolTimetableServiceTest {
     }
 
     @Test
+    fun emptyCalendarIsUnavailableWhenThePortalDoesNotConfirmTheUser() = runTest {
+        val unknownPages = listOf(
+            "<html>系统维护中</html>",
+            "<html><title>教务系统</title><main>教学日历</main></html>",
+            "<html><script>var desktop = {userName: ' '};</script></html>",
+            "<html><!-- <script>var desktop = {userName: '示例'};</script> --></html>",
+            "<html><script>/* var example = {userName: '示例'}; */</script></html>",
+            "<html><script>// var example = {userName: '示例'};\n</script></html>",
+            """<html><script>var example = "{userName: '示例'}";</script></html>""",
+        )
+        for (page in unknownPages) {
+            val service = service { request ->
+                when (request.path) {
+                    WELCOME -> reply(page)
+                    CALENDAR -> reply("[]")
+                    else -> reply("""[{"rq":"2026-08-03","xnxqdm":"202601","zc":1}]""")
+                }
+            }
+            val failure = runCatching { service.fetchTimetable(COOKIE) }.exceptionOrNull()
+            assertEquals(TimetableFailure.Kind.Unavailable, (failure as? TimetableFailure)?.kind)
+        }
+    }
+
+    @Test
     fun malformedMonthMappingStopsBeforeTheCalendarRequest() = runTest {
         val service = service { request ->
             assertEquals("/new/curMonthXnxq?month=2026-08", request.path)
@@ -202,7 +226,7 @@ class SchoolTimetableServiceTest {
 
     private fun reply(body: String) = SchoolTimetableResponse(200, body)
 
-    private fun authenticatedPortal() = reply("<html><title>教务系统</title><main>教学日历</main></html>")
+    private fun authenticatedPortal() = reply("<html><script>var desktop = {userName: '合成用户'};</script></html>")
 
     private companion object {
         const val COOKIE = "SESSION=fixture-only"

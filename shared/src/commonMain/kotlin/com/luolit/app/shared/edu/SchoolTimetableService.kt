@@ -35,10 +35,10 @@ internal class SchoolTimetableService(
     private val clock: Clock = Clock.System,
 ) : TimetableSource {
 
-    /** 学校对未认证的 welcome.page 请求跳转到登录页；会话验证不需要成绩接口。 */
+    /** 按教务首页初始化脚本的当前用户名字段确认会话，不保存姓名。 */
     override suspend fun verifySession(cookieHeader: String) {
         val page = responseBody(SchoolTimetableRequest(SCHOOL_WELCOME_PATH, cookieHeader))
-        if (!page.contains("<html", ignoreCase = true)) unavailable()
+        if (!page.startsWith('<') || !page.contains("<html", ignoreCase = true) || !page.hasPortalUser()) unavailable()
     }
 
     override suspend fun fetchTimetable(cookieHeader: String): TimetableData {
@@ -198,6 +198,25 @@ internal class SchoolTimetableService(
         val loginLocations = listOf("ids.lit.edu.cn", "/new/login", "/new/ssoLogin")
         val loginPageMarkers = listOf("L_account", "id=\"login-form\"", "id=\"casLoginForm\"")
         val sessionMessages = listOf("重新登录", "登录已失效", "登录超时", "未登录", "在别处登录")
+        // 把 HTML 注释与脚本作为不同匹配项，跳过注释中的示例配置。
+        val scriptOrCommentPattern = Regex(
+            """<!--[\s\S]*?-->|<script(?:\s[^>]*)?>([\s\S]*?)</script\s*>""",
+            RegexOption.IGNORE_CASE,
+        )
+        // 注释和字符串字面量是完整匹配项，里面出现的示例属性不参与用户确认。
+        val scriptTokenPattern = Regex(
+            """//[^\r\n]*|/\*[\s\S]*?(?:\*/|$)|""" +
+                """'(?:[^'\\]*(?:\\[\s\S][^'\\]*)*)'|"(?:[^"\\]*(?:\\[\s\S][^"\\]*)*)"|""" +
+                """`(?:[^`\\]*(?:\\[\s\S][^`\\]*)*)`|""" +
+                """[,{]\s*(?:userName|'userName'|"userName")\s*:\s*(?:'([^'\\\r\n]*)'|"([^"\\\r\n]*)")\s*(?=[,}])""",
+        )
+
+        fun String.hasPortalUser(): Boolean = scriptOrCommentPattern.findAll(this).any { tag ->
+            val script = tag.groups[1]?.value ?: return@any false
+            scriptTokenPattern.findAll(script).any { token ->
+                !token.groups[1]?.value.isNullOrBlank() || !token.groups[2]?.value.isNullOrBlank()
+            }
+        }
 
         fun LocalDate.shift(days: Int): LocalDate = plus(days, DateTimeUnit.DAY)
 
