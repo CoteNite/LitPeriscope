@@ -64,8 +64,8 @@ LocalDevelopment/
 |---|---|
 | `NamingConventionTest` | 无 `.java`、文件名 PascalCase、无 `I` 前缀、无 `Manager/Helper/Util` 后缀、`model` 下 `*UiState` |
 | `MochiUiConventionTest` | Android 正式页面用 Mochi；正式页面和共享样例都不引 Material |
-| `TimetableSmokeTests` | iPhone 模拟器可见共享样例课表，正式周课表可进入账户设置 |
-| `EduTimetableControllerTest` | 只读浏览、换号、维护页保留原会话与缓存、并发登录验证、冷启动与两种退出 |
+| `TimetableSmokeTests` | iPhone 模拟器验证共享样例、正式账户入口及完全退出后返回周课表 |
+| `EduTimetableControllerTest` | 只读浏览、换号、登录验证、退出范围及清理中断后的恢复 |
 | `SchoolTimetableServiceTest` | 教务日历夹具的节次、周次、会话失效与空日历判定 |
 | `StoreTest` | Android 既有快照与手动考试仍可读取 |
 | `LogoutScopeTest` | Android 两种退出的账号、缓存和偏好范围 |

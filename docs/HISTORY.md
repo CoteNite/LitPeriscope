@@ -39,3 +39,4 @@ D21 / D23 / D24 是删除死代码或纯搬移，D25 保留 `EventConsumerTest` 
 
 - `xcode-27` 托管镜像启动模拟器后持续过载，导致 iOS CI 超时。冒烟验证迁到 Apple Silicon `macos-26`，给模拟器初始化和结果上传分别留出时间。[托管镜像故障](https://github.com/actions/runner-images/issues/15553)
 - [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 修正 iOS 教务维护页误判。确认新会话要求首页返回当前用户标记，失败时保留原会话与缓存。
+- [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 修正 iOS 完全退出中断后旧数据重新出现：清理完成前不恢复旧会话和课表，重启后继续清理。

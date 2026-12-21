@@ -299,6 +299,100 @@ class EduTimetableControllerTest {
     }
 
     @Test
+    fun `完全退出删除失败后冷启动不恢复旧课表且可继续清理`() = runTest {
+        val source = FixtureSource()
+        val disk = FixtureDevice(directory.newFolder())
+        val controller = controller(source, disk)
+        assertTrue(controller.completeLogin("JSESSIONID=fixture-a"))
+        runCurrent()
+        assertEquals("高等数学", controller.state.value.selectedWeek?.lessons?.single()?.course)
+
+        disk.setAccountFileDeletionBlocked(true)
+        controller.fullLogout()
+        val failedLogout = controller.state.value
+        assertEquals(EduTimetableStatus.StorageUnavailable, failedLogout.status)
+        assertFalse(failedLogout.hasSession)
+        assertTrue(failedLogout.weeks.isEmpty())
+        assertFalse(controller.completeLogin("JSESSIONID=fixture-b"))
+
+        val restartedDisk = disk.reopen().apply { setAccountFileDeletionBlocked(true) }
+        val reopened = controller(source, restartedDisk)
+        val pending = reopened.state.value
+        assertEquals(EduTimetableStatus.StorageUnavailable, pending.status)
+        assertFalse(pending.hasSession)
+        assertTrue(pending.weeks.isEmpty())
+        assertNull(pending.updatedAt)
+        assertFalse(reopened.completeLogin("JSESSIONID=fixture-b"))
+
+        restartedDisk.setAccountFileDeletionBlocked(false)
+        reopened.onForeground()
+        val recovered = reopened.state.value
+        assertTrue(recovered.isAccountStorageReady)
+        assertEquals(EduTimetableStatus.SignedOut, recovered.status)
+        assertTrue(recovered.weeks.isEmpty())
+        assertNull(recovered.updatedAt)
+        assertEquals(recovered, controller(source, disk.reopen()).state.value)
+    }
+
+    @Test
+    fun `完全退出暂不能记录清理标记时暂停教务工作并在回前台后重试`() = runTest {
+        val source = FixtureSource()
+        val disk = FixtureDevice(directory.newFolder())
+        val controller = controller(source, disk)
+        controller.setAutoRefreshEnabled(true)
+        assertTrue(controller.completeLogin("JSESSIONID=fixture-a"))
+        runCurrent()
+
+        disk.setCleanupMarkerWriteBlocked(true)
+        controller.fullLogout()
+        controller.onForeground()
+        controller.refresh()
+        runCurrent()
+
+        val failedLogout = controller.state.value
+        assertEquals(EduTimetableStatus.StorageUnavailable, failedLogout.status)
+        assertFalse(failedLogout.hasSession)
+        assertTrue(failedLogout.weeks.isEmpty())
+        assertFalse(controller.completeLogin("JSESSIONID=fixture-b"))
+
+        disk.setCleanupMarkerWriteBlocked(false)
+        controller.onForeground()
+        val recovered = controller.state.value
+        assertEquals(EduTimetableStatus.SignedOut, recovered.status)
+        assertFalse(recovered.isAutoRefreshEnabled)
+        assertEquals(recovered, controller(source, disk.reopen()).state.value)
+    }
+
+    @Test
+    fun `完全退出在清凭据前中断 冷启动也不恢复会话或课表`() = runTest {
+        val source = FixtureSource()
+        val disk = FixtureDevice(directory.newFolder())
+        val controller = controller(source, disk)
+        controller.setAutoRefreshEnabled(true)
+        assertTrue(controller.completeLogin("JSESSIONID=fixture-a"))
+        runCurrent()
+
+        val interrupted = AssertionError("Fixture process terminated during logout")
+        disk.interruptSessionDeletionWith(interrupted)
+        assertTrue(runCatching { controller.fullLogout() }.exceptionOrNull() === interrupted)
+
+        val reopened = controller(source, disk.reopen())
+        val initial = reopened.state.value
+        assertEquals(EduTimetableStatus.SignedOut, initial.status)
+        assertFalse(initial.hasSession)
+        assertFalse(initial.isAutoRefreshEnabled)
+        assertTrue(initial.weeks.isEmpty())
+        assertNull(initial.updatedAt)
+
+        source.fetch = { fixtureTimetable("大学英语") }
+        assertTrue(reopened.completeLogin("JSESSIONID=fixture-b"))
+        runCurrent()
+        val replacement = controller(source, disk.reopen()).state.value
+        assertEquals(EduTimetableStatus.Ready, replacement.status)
+        assertEquals("大学英语", replacement.selectedWeek?.lessons?.single()?.course)
+    }
+
+    @Test
     fun `同一会话刷新保留查询范围外的缓存周`() = runTest {
         val source = FixtureSource()
         val disk = FixtureDevice(directory.newFolder())
@@ -365,8 +459,30 @@ class EduTimetableControllerTest {
         private val timetable = root.resolve("timetable.json")
         private val testSession = root.resolve("test-session.json")
         private val prefs = root.resolve("auto-refresh")
+        private val cleanupMarker = root.resolve("cleanup-pending")
+
+        private var isAccountFileDeletionBlocked = false
+        private var isCleanupMarkerWriteBlocked = false
+        private var sessionDeletionInterruption: Error? = null
 
         fun reopen() = FixtureDevice(root)
+
+        fun setAccountFileDeletionBlocked(isBlocked: Boolean) { isAccountFileDeletionBlocked = isBlocked }
+
+        fun setCleanupMarkerWriteBlocked(isBlocked: Boolean) { isCleanupMarkerWriteBlocked = isBlocked }
+
+        fun interruptSessionDeletionWith(error: Error) { sessionDeletionInterruption = error }
+
+        override var isAccountCleanupPending: Boolean
+            get() = cleanupMarker.isFile
+            set(value) {
+                if (value) {
+                    check(!isCleanupMarkerWriteBlocked) { "Fixture marker cannot be written" }
+                    cleanupMarker.writeText("1")
+                } else {
+                    check(!cleanupMarker.exists() || cleanupMarker.delete())
+                }
+            }
 
         override var isAutoRefreshEnabled: Boolean
             get() = prefs.isFile && prefs.readText() == "on"
@@ -379,13 +495,21 @@ class EduTimetableControllerTest {
             timetable.writeText(content)
         }
 
-        override fun clearAccountData() { timetable.delete() }
+        override fun clearAccountData() {
+            check(!isAccountFileDeletionBlocked) { "Fixture account files are temporarily inaccessible" }
+            check(!timetable.exists() || timetable.delete())
+        }
 
         override fun restore(): EduSession? =
             if (testSession.isFile) Json.decodeFromString(testSession.readText()) else null
 
         override fun write(session: EduSession?) {
-            if (session == null) testSession.delete() else testSession.writeText(Json.encodeToString(session))
+            if (session == null) {
+                sessionDeletionInterruption?.let { throw it }
+                check(!testSession.exists() || testSession.delete())
+            } else {
+                testSession.writeText(Json.encodeToString(session))
+            }
         }
     }
 

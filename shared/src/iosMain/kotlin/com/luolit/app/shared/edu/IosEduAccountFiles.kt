@@ -25,13 +25,24 @@ import platform.Foundation.writeToURL
 internal class IosEduAccountFiles : EduAccountFiles {
     private val files = NSFileManager.defaultManager
 
-    override fun restoreTimetable(): String? = memScoped {
-        val url = accountDirectory().timetableFile()
-        val error = alloc<ObjCObjectVar<NSError?>>()
-        error.value = null
-        val data = NSData.dataWithContentsOfURL(url, options = 0u, error = error.ptr)
-        if (data != null) return data.utf8String() ?: throw storageFailure()
-        if (error.value.isMissingFile()) null else throw storageFailure()
+    override var isAccountCleanupPending: Boolean
+        get() = applicationSupportDirectory().cleanupMarkerFile().restoreFileData() != null
+        set(value) {
+            val support = applicationSupportDirectory()
+            val marker = support.cleanupMarkerFile()
+            if (!value) {
+                removeIfPresent(marker)
+                return
+            }
+            val created = files.createDirectoryAtURL(support, true, attributes = null, error = null)
+            if (!created || !"1".utf8Data().writeToURL(marker, NSDataWritingAtomic, error = null)) {
+                throw storageFailure()
+            }
+        }
+
+    override fun restoreTimetable(): String? {
+        val data = accountDirectory().timetableFile().restoreFileData() ?: return null
+        return data.utf8String() ?: throw storageFailure()
     }
 
     override fun writeTimetable(content: String) {
@@ -46,19 +57,34 @@ internal class IosEduAccountFiles : EduAccountFiles {
         }
     }
 
-    override fun clearAccountData() = memScoped {
+    override fun clearAccountData() = removeIfPresent(accountDirectory())
+
+    private fun removeIfPresent(url: NSURL) = memScoped {
         val error = alloc<ObjCObjectVar<NSError?>>()
         error.value = null
-        if (!files.removeItemAtURL(accountDirectory(), error.ptr) && !error.value.isMissingFile()) {
+        if (!files.removeItemAtURL(url, error.ptr) && !error.value.isMissingFile()) {
             throw storageFailure()
         }
     }
 
-    private fun accountDirectory(): NSURL {
-        val support = files.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).firstOrNull()
-            as? NSURL ?: throw storageFailure()
-        return support.URLByAppendingPathComponent("EduAccount", isDirectory = true) ?: throw storageFailure()
+    private fun NSURL.restoreFileData(): NSData? = memScoped {
+        val error = alloc<ObjCObjectVar<NSError?>>()
+        error.value = null
+        val data = NSData.dataWithContentsOfURL(this@restoreFileData, options = 0u, error = error.ptr)
+        if (data != null) return data
+        if (error.value.isMissingFile()) null else throw storageFailure()
     }
+
+    private fun applicationSupportDirectory(): NSURL =
+        files.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).firstOrNull()
+            as? NSURL ?: throw storageFailure()
+
+    private fun accountDirectory(): NSURL =
+        applicationSupportDirectory().URLByAppendingPathComponent("EduAccount", isDirectory = true)
+            ?: throw storageFailure()
+
+    private fun NSURL.cleanupMarkerFile(): NSURL =
+        URLByAppendingPathComponent("EduAccountCleanupPending.marker", isDirectory = false) ?: throw storageFailure()
 
     private fun NSURL.timetableFile(): NSURL =
         URLByAppendingPathComponent("timetable.json", isDirectory = false) ?: throw storageFailure()

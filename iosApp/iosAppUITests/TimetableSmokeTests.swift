@@ -19,7 +19,7 @@ final class TimetableSmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testOfficialEntryCanOpenAccountSettings() {
+    func testOfficialEntryCanOpenAccountSettingsAndReturnAfterFullLogout() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
@@ -28,6 +28,12 @@ final class TimetableSmokeTests: XCTestCase {
         XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 15))
         account.tap()
         XCTAssertTrue(app.buttons["登录教务"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["完全退出"].firstMatch.exists)
+        let logout = app.buttons["完全退出"].firstMatch
+        XCTAssertTrue(logout.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        logout.tap()
+        let confirm = app.buttons["确认完全退出"].firstMatch
+        XCTAssertTrue(confirm.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(account.wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 }

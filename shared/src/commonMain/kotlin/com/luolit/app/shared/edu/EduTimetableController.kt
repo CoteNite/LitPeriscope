@@ -34,6 +34,8 @@ internal class EduTimetableController(
     private var isOnline = true
     private var failure: TimetableFailure.Kind? = null
     private var hasStorageFailure = false
+    private var accountStorage = AccountStorage.Unchecked
+    private val isAccountStorageReady: Boolean get() = accountStorage == AccountStorage.Ready
     private var loginAttempt = 0L
     private var selectedMonday: String? = null
     private var refreshJob: Job? = null
@@ -41,15 +43,14 @@ internal class EduTimetableController(
     val state = _state.asStateFlow()
 
     init {
-        keepStorageError { cache = files.restoreTimetable()?.let { Json.decodeFromString<Cache>(it) } }
-        keepStorageError { session = sessions.restore() }
+        prepareAccountStorage()
         publish()
     }
 
     @OptIn(ExperimentalUuidApi::class)
     suspend fun completeLogin(cookieHeader: String): Boolean {
         val attempt = ++loginAttempt
-        if (cookieHeader.isBlank()) return false
+        if (!isAccountStorageReady || cookieHeader.isBlank()) return false
         source.verifySession(cookieHeader)
         currentCoroutineContext().ensureActive()
         if (attempt != loginAttempt) return false
@@ -67,6 +68,7 @@ internal class EduTimetableController(
     }
 
     fun onForeground() {
+        if (!isAccountStorageReady) prepareAccountStorage()
         publish()
         val active = session as? EduSession.Active
         val ownedCache = cache?.takeIf { it.sessionId == active?.id }
@@ -91,6 +93,7 @@ internal class EduTimetableController(
     }
 
     fun setAutoRefreshEnabled(enabled: Boolean) {
+        if (!isAccountStorageReady) return
         prefs.isAutoRefreshEnabled = enabled
         publish()
     }
@@ -146,24 +149,63 @@ internal class EduTimetableController(
         job.start()
     }
 
-    fun clearEduAccount() = clearAccount(eraseFiles = false)
-
-    fun fullLogout() = clearAccount(eraseFiles = true)
-
-    private fun clearAccount(eraseFiles: Boolean) {
-        loginAttempt++
-        stopRefresh()
-        prefs.isAutoRefreshEnabled = false
+    fun clearEduAccount() {
+        if (!isAccountStorageReady) return
+        invalidateAccountWork()
         hasStorageFailure = false
-        keepStorageError { sessions.write(null) }
+        clearLocalSession()
+        publish()
+    }
+
+    fun fullLogout() {
+        invalidateAccountWork()
         session = null
         failure = null
-        if (eraseFiles) {
-            cache = null
-            selectedMonday = null
-            keepStorageError { files.clearAccountData() }
-        }
+        cache = null
+        selectedMonday = null
+        if (accountStorage != AccountStorage.CleanupPending) accountStorage = AccountStorage.LogoutRequested
+        prepareAccountStorage()
         publish()
+    }
+
+    private fun prepareAccountStorage() {
+        hasStorageFailure = false
+        if (accountStorage == AccountStorage.Unchecked) {
+            var cleanupPending = false
+            if (!keepStorageError { cleanupPending = files.isAccountCleanupPending }) return
+            if (!cleanupPending) {
+                accountStorage = AccountStorage.Ready
+                restoreAccount()
+                return
+            }
+            accountStorage = AccountStorage.CleanupPending
+        }
+        if (accountStorage == AccountStorage.LogoutRequested) {
+            if (!keepStorageError { files.isAccountCleanupPending = true }) return
+            accountStorage = AccountStorage.CleanupPending
+        }
+        if (accountStorage == AccountStorage.CleanupPending) finishAccountCleanup()
+    }
+
+    private fun restoreAccount() {
+        keepStorageError { cache = files.restoreTimetable()?.let { Json.decodeFromString<Cache>(it) } }
+        keepStorageError { session = sessions.restore() }
+    }
+
+    private fun finishAccountCleanup() {
+        val sessionCleared = clearLocalSession()
+        val filesCleared = keepStorageError { files.clearAccountData() }
+        if (sessionCleared && filesCleared && keepStorageError { files.isAccountCleanupPending = false }) {
+            accountStorage = AccountStorage.Ready
+        }
+    }
+
+    private fun clearLocalSession(): Boolean {
+        session = null
+        failure = null
+        val refreshDisabled = keepStorageError { prefs.isAutoRefreshEnabled = false }
+        val sessionCleared = keepStorageError { sessions.write(null) }
+        return refreshDisabled && sessionCleared
     }
 
     private fun mergeWeeks(previous: List<CachedWeek>, refreshed: List<CachedWeek>): List<CachedWeek> {
@@ -172,6 +214,11 @@ internal class EduTimetableController(
         val refreshedMondays = refreshed.mapTo(HashSet()) { it.week.monday }
         val retained = previous.filterNot { it.week.monday in refreshedMondays }
         return if (retained.isEmpty()) refreshed else (retained + refreshed).sortedBy { it.week.monday }
+    }
+
+    private fun invalidateAccountWork() {
+        loginAttempt++
+        stopRefresh()
     }
 
     private fun stopRefresh() {
@@ -208,7 +255,8 @@ internal class EduTimetableController(
             hasSession = active != null,
             hasPreviousCache = active != null && cache != null && cache?.sessionId != active.id,
             isRefreshing = refreshJob != null,
-            isAutoRefreshEnabled = prefs.isAutoRefreshEnabled,
+            isAccountStorageReady = isAccountStorageReady,
+            isAutoRefreshEnabled = isAccountStorageReady && prefs.isAutoRefreshEnabled,
             updatedAt = cache?.savedAt,
             selectedWeekUpdatedAt = selected?.savedAt,
             weeks = cache?.weeks.orEmpty(),
@@ -217,6 +265,8 @@ internal class EduTimetableController(
             isNetworkReachable = isOnline,
         )
     }
+
+    private enum class AccountStorage { Unchecked, Ready, LogoutRequested, CleanupPending }
 
     @Serializable
     private data class Cache(val sessionId: EduSessionId, val savedAt: Instant, val entries: List<CachedWeek>) {

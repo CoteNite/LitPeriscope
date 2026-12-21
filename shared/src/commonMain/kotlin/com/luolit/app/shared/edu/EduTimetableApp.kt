@@ -45,11 +45,19 @@ internal fun EduTimetableApp(controller: EduTimetableController, onLogin: () -> 
     val state by controller.state.collectAsState()
     var settingsOpen by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var isFinishingFullLogout by remember { mutableStateOf(false) }
     val style = timetableStyle()
     val body = style.body
     val actionStyle = body.copy(color = style.accent, fontWeight = FontWeight.Medium)
     val scroll = rememberScrollState()
     LaunchedEffect(settingsOpen, state.selectedWeek?.monday) { scroll.scrollTo(0) }
+    LaunchedEffect(isFinishingFullLogout, state.isAccountStorageReady) {
+        if (isFinishingFullLogout && controller.state.value.isAccountStorageReady) {
+            settingsOpen = false
+            confirmLogout = false
+            isFinishingFullLogout = false
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(style.background).safeDrawingPadding()
@@ -81,19 +89,20 @@ internal fun EduTimetableApp(controller: EduTimetableController, onLogin: () -> 
                 confirmLogout = false
             }
             val loginLabel = if (state.hasSession || state.status == EduTimetableStatus.Expired) "重新登录" else "登录教务"
-            Action(loginLabel, actionStyle, onClick = onLogin)
+            Action(loginLabel, actionStyle, enabled = state.isAccountStorageReady, onClick = onLogin)
             BasicText(
                 "自动刷新 · ${if (state.isAutoRefreshEnabled) "开启" else "关闭"}",
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .toggleable(
                         state.isAutoRefreshEnabled,
+                        enabled = state.isAccountStorageReady,
                         role = Role.Switch,
                         onValueChange = controller::setAutoRefreshEnabled,
                     )
                     .padding(vertical = 12.dp),
                 style = actionStyle,
             )
-            Action("退出并清除教务账户", actionStyle) {
+            Action("退出并清除教务账户", actionStyle, enabled = state.isAccountStorageReady) {
                 controller.clearEduAccount()
                 if (controller.state.value.status != EduTimetableStatus.StorageUnavailable) settingsOpen = false
             }
@@ -106,7 +115,7 @@ internal fun EduTimetableApp(controller: EduTimetableController, onLogin: () -> 
                     Action("确认完全退出", actionStyle) {
                         controller.fullLogout()
                         confirmLogout = false
-                        if (controller.state.value.status != EduTimetableStatus.StorageUnavailable) settingsOpen = false
+                        isFinishingFullLogout = true
                     }
                 }
             }
@@ -120,6 +129,7 @@ internal fun EduTimetableApp(controller: EduTimetableController, onLogin: () -> 
                     !state.hasSession -> Action(
                         if (state.status == EduTimetableStatus.Expired) "重新登录" else "登录教务",
                         actionStyle,
+                        enabled = state.isAccountStorageReady,
                         onClick = onLogin,
                     )
                     else -> Action("刷新", actionStyle, state.canRefresh, controller::refresh)

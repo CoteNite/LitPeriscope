@@ -8,6 +8,7 @@ internal data class EduTimetableUiState(
     val hasSession: Boolean = false,
     val hasPreviousCache: Boolean = false,
     val isRefreshing: Boolean = false,
+    val isAccountStorageReady: Boolean = false,
     val isAutoRefreshEnabled: Boolean = false,
     val updatedAt: Instant? = null,
     val selectedWeekUpdatedAt: Instant? = null,
