@@ -68,7 +68,7 @@ LocalDevelopment/
 | `EduTimetableControllerTest` | 只读浏览、换号、登录验证、退出范围及清理中断后的恢复 |
 | `SchoolTimetableServiceTest` | 教务日历夹具的节次、周次、会话失效与空日历判定 |
 | `StoreTest` | Android 既有快照与手动考试仍可读取 |
-| `LogoutScopeTest` | Android 两种退出的账号、缓存和偏好范围 |
+| `LogoutScopeTest` | Android 教务、统一身份、完全退出的账号、缓存和偏好范围 |
 | `FeatureBoundaryTest` | `feature/` 不许 `import com.luolit.app.data` |
 | `EventConsumerTest` | `AppEvents` 有人 `emit(` 就必须有 `collect` |
 | `PushedPageEntryTest` | 每个推入页都要有可达入口 |

@@ -762,7 +762,7 @@ class Store(private val context: Context) {
         clearPower()
         clearCheckin()
         session.clearAll()
-        preference.resetSessionScoped()
+        preference.resetForFullLogout()
     }
 
     /** 完全退出：连 WebDAV 配置一起清掉。 */

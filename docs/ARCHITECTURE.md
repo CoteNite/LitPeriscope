@@ -860,7 +860,7 @@ adb shell am force-stop com.luolit.lite   # 改完必须重启进程，prefs 是
   会话夹具覆盖未登录跳转、维护页和已确认的空日历。真实课表字段和登录仍需用授权账号真机验收。
 - `EduTimetableControllerTest` 从共享状态和用户动作验证会话失效、换号及在途响应隔离、维护期间重新登录保留原会话和课表、
   落盘后离线冷启动、刷新开关、退出范围，以及完全退出遇到存储故障或进程中断时的清理恢复。
-- `StoreTest` 和 `LogoutScopeTest` 回归 Android 既有课表及手动考试格式、教务退出与完全退出的范围。
+- `StoreTest` 回归 Android 既有课表及手动考试格式；`LogoutScopeTest` 核对三种退出范围，含只退教务后重启保留统一身份重登状态。
 - WebDAV 那一路**不碰网络**：`WebDavClient` 吃一个 `DavTransport`，单测里换成假的实现喂状态码，把 401/403/410/404 与「PROPFIND 不支持时回退 GET」这些真机上很难造的分支全覆盖；同步包另有「序列化结果里不含 `JSESSIONID`」的断言把「不传凭据」锁死。
 
 ## 7. 技术债与已知风险

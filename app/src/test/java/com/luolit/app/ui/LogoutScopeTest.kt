@@ -67,22 +67,34 @@ class LogoutScopeTest {
         return TaskViewModel(container)
     }
 
+    private fun seedSsoAutoLoginBlock(autoLoginOn: Boolean) {
+        store.preference.apply {
+            ssoAutoLoginOn = autoLoginOn
+            ssoAutoBlockedReason = "dynamic_code"
+            ssoAutoLastFailAt = 456L
+            ssoAutoLastOkAt = 123L
+            ssoAutoLoginDay = "2026-12-21"
+            ssoAutoLoginCount = 3
+        }
+    }
+
     @Test
-    fun `分别退出教务和统一身份仍保留教务缓存与网盘配置`() {
+    fun `只退出统一身份认证保留教务会话与网盘配置`() {
         val vm = seeded()
-        vm.logoutEdu()
+        seedSsoAutoLoginBlock(autoLoginOn = true)
+
         vm.logoutSso()
 
-        // 登录态清了（含校园卡与寝室电费）
-        assertTrue(store.session.cookie.isBlank())
-        assertTrue(store.session.cardCookie.isBlank())
-        assertTrue(store.session.zhydCookie.isBlank())
+        val reopened = Store(context)
+        assertEquals("JSESSIONID=JW", reopened.session.cookie)
+        assertTrue(reopened.session.cardCookie.isBlank())
+        assertTrue(reopened.session.zhydCookie.isBlank())
         assertTrue(store.powerRoom.isBlank())
         assertTrue(store.powerKwh.isBlank())
         assertEquals(PowerUiState(), container.power.ui.value)
         // 缓存还在
         assertNotNullSnapshot(store.readSnapshot())
-        // WebDAV 配置还在（密码走 Keystore 加密，Robolectric 下不可靠，只验明文项）
+        // WebDAV 配置还在；测试只检查保存状态，不解密密码夹具。
         assertEquals("me@example.com", store.preference.davUser)
         assertEquals("https://dav.example.invalid/account/", store.preference.davServer)
         assertEquals("/private-account", store.preference.davDirectory)
@@ -91,29 +103,47 @@ class LogoutScopeTest {
         assertEquals("/private-account", container.dav.ui.value.directory)
         assertTrue(container.dav.ui.value.hasPassword)
         assertTrue(container.dav.ui.value.autoUpload)
-        val reopened = Store(context)
         assertEquals("me@example.com", reopened.preference.davUser)
         assertEquals("https://dav.example.invalid/account/", reopened.preference.davServer)
         assertEquals("/private-account", reopened.preference.davDirectory)
         assertTrue(reopened.preference.davHasPassword)
         assertTrue(reopened.preference.davAutoUpload)
-        // **不回初始登录页**
-        assertFalse("退出登录不该回初始页", container.edu.ui.value.phase == Phase.NeedLogin)
-        assertTrue("退出后应进只读浏览", container.edu.ui.value.readOnly)
+        with(reopened.preference) {
+            assertFalse(ssoAutoLoginOn)
+            assertEquals("", ssoAutoBlockedReason)
+            assertEquals(0L, ssoAutoLastFailAt)
+            assertEquals(0L, ssoAutoLastOkAt)
+            assertEquals(0, ssoAutoLoginCount)
+        }
+        assertFalse("只退统一身份不应回到初始入口", container.edu.ui.value.phase == Phase.NeedLogin)
     }
 
     @Test
-    fun `退出并清除教务账户保留手动考试且停止自动刷新`() {
+    fun `退出并清除教务账户停止教务刷新且保留统一身份重登状态`() {
         val vm = seeded()
         store.preference.autoEduRefreshOn = true
+        store.preference.eduAutoLoginOn = true
+        seedSsoAutoLoginBlock(autoLoginOn = false)
 
         vm.logoutEdu()
 
         val reopened = Store(context)
         assertFalse(reopened.preference.autoEduRefreshOn)
+        assertFalse(reopened.preference.eduAutoLoginOn)
         assertEquals("手动考试夹具", reopened.readManualExams().single().course)
-        assertTrue(reopened.readSnapshot() != null)
+        assertNotNullSnapshot(reopened.readSnapshot())
+        assertTrue("只退教务后仍可浏览缓存", container.edu.ui.value.readOnly)
+        assertFalse("有缓存时不应回到初始入口", container.edu.ui.value.phase == Phase.NeedLogin)
         assertTrue(reopened.session.cardBound)
+        assertEquals("me@example.com", reopened.preference.davUser)
+        with(reopened.preference) {
+            assertFalse(ssoAutoLoginOn)
+            assertEquals("dynamic_code", ssoAutoBlockedReason)
+            assertEquals(456L, ssoAutoLastFailAt)
+            assertEquals(123L, ssoAutoLastOkAt)
+            assertEquals("2026-12-21", ssoAutoLoginDay)
+            assertEquals(3, ssoAutoLoginCount)
+        }
     }
 
     @Test
@@ -133,6 +163,7 @@ class LogoutScopeTest {
     @Test
     fun `完全退出清除网盘配置并回到初始登录页`() {
         val vm = seeded()
+        seedSsoAutoLoginBlock(autoLoginOn = false)
         val davBeforeLogout = container.dav.ui.value
         assertTrue("必须检查已初始化的 DAV 控制器", container.dav.ui.value.server.isNotBlank())
         assertEquals("me@example.com", davBeforeLogout.user)
@@ -155,6 +186,14 @@ class LogoutScopeTest {
         assertEquals(WebDav.JIANGUOYUN_URL, reopened.preference.davServer)
         assertEquals("/luolit", reopened.preference.davDirectory)
         assertEquals("", reopened.preference.davUser)
+        with(reopened.preference) {
+            assertTrue("完全退出后不应继承旧账号的自动登录设置", ssoAutoLoginOn)
+            assertEquals("", ssoAutoBlockedReason)
+            assertEquals(0L, ssoAutoLastFailAt)
+            assertEquals(0L, ssoAutoLastOkAt)
+            assertEquals("", ssoAutoLoginDay)
+            assertEquals(0, ssoAutoLoginCount)
+        }
         val rawPrefs = context.getSharedPreferences("litkb", Context.MODE_PRIVATE)
         assertFalse(rawPrefs.contains("davServer"))
         assertFalse(rawPrefs.contains("davDirectory"))

@@ -41,3 +41,4 @@ D21 / D23 / D24 是删除死代码或纯搬移，D25 保留 `EventConsumerTest` 
 - [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 修正 iOS 教务维护页误判。确认新会话要求首页返回当前用户标记，失败时保留原会话与缓存。
 - [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 修正 iOS 完全退出中断后旧数据重新出现：清理完成前不恢复旧会话和课表，重启后继续清理。
 - [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 修正「完全退出」后已初始化的网盘状态和自定义服务器残留：退出停掉同步并清掉完整 DAV 配置，迟到的同步响应不再写回本机。
+- [#3](https://github.com/CoteNite/LitPeriscope/issues/3) 修正「退出并清除教务账户」误重置统一身份自动登录开关与熔断记录；只退教务后重启仍保留这两项。
