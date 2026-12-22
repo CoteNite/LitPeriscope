@@ -190,15 +190,10 @@ open class TaskViewModel(
         store.session.userName = ""
         store.session.userId = ""
         store.session.sessionExpired = false
-        // 账号都退了，定时刷新与提醒也一并停掉；凭证已清，不会再有静默登录。
-        // resetSessionScoped() 覆盖自动刷新、课前 / 电费 / 查寝提醒与保活开关；
-        // 随后同步调度器，把已经排好的闹钟真正取消（只清偏好会留下旧 PendingIntent）。
-        store.preference.resetSessionScoped()
+        store.preference.resetForEduLogout()
+        // 同步调度器，把已经排好的闹钟真正取消（只清偏好会留下旧 PendingIntent）。
         runCatching { ClassReminderScheduler.sync(store.appContext, store) }
         runCatching { CheckinReminderScheduler.sync(store.appContext, store) }
-        // resetSessionScoped() 只是删掉键，而 autoLogin 的默认值是「开」——
-        // 必须显式写 false，否则退出后下一次刷新会拿存下的密码静默登回去。
-        store.preference.eduAutoLoginOn = false
         // 退出 = 这个账号从这台设备上离开：密码也抹掉，下次要重新输。
         // （只是拨「自动登录」开关时不清密码 —— 那是两件事。）
         viewModelScope.launch(Dispatchers.IO) {
@@ -245,8 +240,8 @@ open class TaskViewModel(
         AuthLog.record("Lifecycle", "fullLogout")
         gate.bump()
         val overview = _state.value.overview
+        container.dav.resetForFullLogout()
         store.clearAll()
-        store.clearDav()
         container.checkin.reset()
         container.exams.reload()
         // 这几块的状态在自己手里，`store.clearAll()` 只清磁盘，不清内存里的 StateFlow；

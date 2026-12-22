@@ -31,11 +31,11 @@
 ```bash
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug \
   :core:model:testAndroidHostTest :core:data:testDebugUnitTest \
-  :core:designsystem:testDebugUnitTest --console=plain
+  :core:designsystem:testDebugUnitTest :shared:testAndroidHostTest --console=plain
 ```
 
 Windows PowerShell 把 `./gradlew` 换成 `.\gradlew.bat`，多行命令合并为一行。
-iOS 样例的构建和验收见[架构文档](docs/ARCHITECTURE.md#ios-样例验证)。
+iOS 的构建和验收见[架构文档](docs/ARCHITECTURE.md#ios-教务课表验收)。
 
 ### 工作区布局
 
@@ -64,7 +64,11 @@ LocalDevelopment/
 |---|---|
 | `NamingConventionTest` | 无 `.java`、文件名 PascalCase、无 `I` 前缀、无 `Manager/Helper/Util` 后缀、`model` 下 `*UiState` |
 | `MochiUiConventionTest` | Android 正式页面用 Mochi；正式页面和共享样例都不引 Material |
-| `TimetableSmokeTests` | iPhone 模拟器启动后可见共享样例的课程、时间、教室 |
+| `TimetableSmokeTests` | 共享样例与正式账户入口；完全退出仅在 CI 新建的模拟器上运行 |
+| `EduTimetableControllerTest` | 只读浏览、换号、登录验证、退出范围及清理中断后的恢复 |
+| `SchoolTimetableServiceTest` | 教务日历夹具的节次、周次、会话失效与空日历判定 |
+| `StoreTest` | Android 既有快照与手动考试仍可读取 |
+| `LogoutScopeTest` | Android 教务、统一身份、完全退出的账号、缓存和偏好范围 |
 | `FeatureBoundaryTest` | `feature/` 不许 `import com.luolit.app.data` |
 | `EventConsumerTest` | `AppEvents` 有人 `emit(` 就必须有 `collect` |
 | `PushedPageEntryTest` | 每个推入页都要有可达入口 |
@@ -121,7 +125,7 @@ Room 的 `WorkDatabase_Impl`、WorkManager 的 `InputMerger`、Glance 整套。
 ## 硬约束
 
 - **Android 正式界面用 Mochi**，缺控件就基于基础件拼。Glance 小组件（跑在 `RemoteViews` 上）共用
-  `LitPalette` / `CoursePalette`；双端课表样例用 Compose Foundation。两端都不引 Material。
+  `LitPalette` / `CoursePalette`；共享课表用 Compose Foundation。两端都不引 Material。
 - **两边都要用的东西抽到 `core:model` / `core:designsystem`**，不要各留一份。
 - 中文文案硬编码在代码里，**不抽 `strings.xml`**（只有一种语言）。
 - `combine` 最多 5 条流，超出打包成 data class。

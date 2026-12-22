@@ -229,6 +229,7 @@
                 IPHONEOS_DEPLOYMENT_TARGET = 26.0;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SDKROOT = iphoneos;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
                 SWIFT_VERSION = 5.0;
                 TARGETED_DEVICE_FAMILY = 1;
             };
@@ -261,7 +262,7 @@
                     "-framework",
                     LitTimetable,
                 );
-                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample;
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios;
             };
             name = Debug;
         };
@@ -279,7 +280,7 @@
                     "-framework",
                     LitTimetable,
                 );
-                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample;
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios;
             };
             name = Release;
         };
@@ -287,7 +288,7 @@
             isa = XCBuildConfiguration;
             buildSettings = {
                 GENERATE_INFOPLIST_FILE = YES;
-                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample.uitests;
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.uitests;
                 TEST_TARGET_NAME = iosApp;
             };
             name = Debug;
@@ -296,7 +297,7 @@
             isa = XCBuildConfiguration;
             buildSettings = {
                 GENERATE_INFOPLIST_FILE = YES;
-                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.sample.uitests;
+                PRODUCT_BUNDLE_IDENTIFIER = com.luolit.lite.ios.uitests;
                 TEST_TARGET_NAME = iosApp;
             };
             name = Release;

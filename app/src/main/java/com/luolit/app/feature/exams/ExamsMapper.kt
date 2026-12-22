@@ -7,6 +7,7 @@ import com.luolit.app.core.model.Week
 import com.luolit.app.core.model.weekdayLabelOfIso
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlinx.datetime.toKotlinLocalDate
 
 private val TERM_KEY = Regex("(\\d{4})-(\\d{4})-S([12])")
 
@@ -59,7 +60,7 @@ fun examsUiStateOf(
             )
         },
         total = merged.size,
-        currentTerm = TermCode.key(TermCode.ofDate(today)),
+        currentTerm = TermCode.key(TermCode.ofDate(today.toKotlinLocalDate())),
         weeks = weeks.map { week ->
             val monday = runCatching { LocalDate.parse(week.monday) }.getOrNull()
             ExamWeekUi(

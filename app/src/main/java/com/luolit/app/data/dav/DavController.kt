@@ -4,7 +4,9 @@ import com.luolit.app.core.data.jw.AuthLog
 import com.luolit.app.core.data.net.ApiException
 import com.luolit.app.core.data.sync.DavConfig
 import com.luolit.app.core.data.sync.DavFile
+import com.luolit.app.core.data.sync.DavTransport
 import com.luolit.app.core.data.sync.ExamRecords
+import com.luolit.app.core.data.sync.OkHttpDavTransport
 import com.luolit.app.core.data.sync.RecordSync
 import com.luolit.app.core.data.sync.SyncChannel
 import com.luolit.app.core.data.sync.SyncCodec
@@ -22,8 +24,10 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +41,7 @@ class DavController(
     private val store: Store,
     private val scope: CoroutineScope,
     private val events: AppEvents = AppEvents(),
+    private val transport: DavTransport = OkHttpDavTransport,
 ) {
 
     private val _ui = MutableStateFlow(read(store))
@@ -47,6 +52,8 @@ class DavController(
 
     /** 自动同步的防抖任务：连续改几项设置合并成一次同步。 */
     private var autoSyncJob: Job? = null
+    private var activeJob: Job? = null
+    private var operationGeneration = 0L
     private val syncLock = Any()
 
     /** 防抖窗口内累积的待同步通道（多次调用取并集，不能后一次覆盖前一次）。 */
@@ -71,42 +78,87 @@ class DavController(
         )
     }
 
-    private fun launch(label: String, onBusy: () -> Unit = {}, block: suspend () -> Outcome) {
+    private fun launch(
+        label: String,
+        onBusy: () -> Unit = {},
+        requiredGeneration: Long? = null,
+        block: suspend (Long) -> Outcome,
+    ) {
+        lateinit var job: Job
+        var generation = 0L
         synchronized(syncLock) {
+            if (requiredGeneration != null && requiredGeneration != operationGeneration) return
             if (_ui.value.busy) {
                 onBusy()
                 return
             }
+            generation = operationGeneration
             _ui.update { it.copy(busy = true, busyLabel = label, message = null) }
-        }
-        scope.launch {
-            val outcome = try {
-                block()
-            } catch (e: CancellationException) {
-                _ui.update { it.copy(busy = false, busyLabel = "") }
-                throw e
-            } catch (e: ApiException) {
-                fail(e.message ?: "同步失败")
-            } catch (e: Exception) {
-                fail(e.message ?: "同步失败")
-            }
-            _ui.update { current ->
-                when (outcome) {
-                    is Outcome.Patch -> outcome.apply(current).copy(busy = false, busyLabel = "")
-                    is Outcome.Fail -> current.copy(
-                        busy = false,
-                        busyLabel = "",
-                        message = outcome.message,
-                        messageOk = false,
-                    )
+            job = scope.launch(start = CoroutineStart.LAZY) {
+                val outcome = try {
+                    block(generation)
+                } catch (e: CancellationException) {
+                    val cancelledJob = currentCoroutineContext()[Job]
+                    synchronized(syncLock) {
+                        if (activeJob === cancelledJob) {
+                            activeJob = null
+                            _ui.update { it.copy(busy = false, busyLabel = "") }
+                        }
+                    }
+                    throw e
+                } catch (e: ApiException) {
+                    fail(e.message ?: "同步失败")
+                } catch (e: Exception) {
+                    fail(e.message ?: "同步失败")
                 }
+                val completedJob = currentCoroutineContext()[Job]
+                synchronized(syncLock) {
+                    if (activeJob !== completedJob) return@launch
+                    activeJob = null
+                    _ui.update { current ->
+                        when (outcome) {
+                            is Outcome.Patch -> outcome.apply(current).copy(busy = false, busyLabel = "")
+                            is Outcome.Fail -> current.copy(
+                                busy = false,
+                                busyLabel = "",
+                                message = outcome.message,
+                                messageOk = false,
+                            )
+                        }
+                    }
+                    if (outcome is Outcome.Fail) {
+                        AuthLog.record("Dav", "操作失败：${outcome.message}")
+                        events.emit(AppEvent.SyncToast(outcome.message))
+                    }
+                }
+                schedulePendingSync()
             }
-            // 失败一律要提示：静默失败时用户只看到「点了没反应」
-            if (outcome is Outcome.Fail) {
-                AuthLog.record("Dav", "操作失败：${outcome.message}")
-                events.emit(AppEvent.SyncToast(outcome.message))
-            }
-            schedulePendingSync()
+            activeJob = job
+            job.start()
+        }
+    }
+
+    private fun isOperationCurrent(generation: Long): Boolean =
+        synchronized(syncLock) { generation == operationGeneration }
+
+    private fun <T> withCurrentOperation(generation: Long, block: () -> T): T =
+        synchronized(syncLock) {
+            if (generation != operationGeneration) throw CancellationException("DAV session ended")
+            block()
+        }
+
+    /** 退出账号时取消所有 DAV 工作、清本机完整配置并清空内存状态。 */
+    fun resetForFullLogout() {
+        synchronized(syncLock) {
+            operationGeneration++
+            autoSyncJob?.cancel()
+            autoSyncJob = null
+            activeJob?.cancel()
+            activeJob = null
+            pendingChannels.clear()
+            pendingRefresh.clear()
+            store.clearDav()
+            _ui.value = read(store)
         }
     }
 
@@ -176,10 +228,10 @@ class DavController(
      * **纯只读**：只 GET、只统计、只显示。不写盘、不上传、不改基线 ——
      * 用户只是想看看云上到底存了什么，点一下不该产生任何副作用。
      */
-    fun inspectRemote() = launch("正在读取") {
+    fun inspectRemote() = launch("正在读取") { generation ->
         val config = config()
         config.problem()?.let { return@launch fail(it) }
-        val client = WebDavClient(config)
+        val client = WebDavClient(config, transport)
         val stats = withContext(Dispatchers.IO) {
             buildList {
                 val examRecords = readRemote(client, SyncChannel.Exams).records
@@ -200,7 +252,9 @@ class DavController(
                     else "${table.weeks.size} 周 · ${table.weeks.sumOf { it.lessons.size }} 节"))
             }
         }
-        AuthLog.record("Dav", "inspect ${stats.joinToString { "${it.label}=${it.value}" }}")
+        withCurrentOperation(generation) {
+            AuthLog.record("Dav", "inspect ${stats.joinToString { "${it.label}=${it.value}" }}")
+        }
         ok { it.copy(tested = true, remoteStats = stats) }
     }
 
@@ -211,20 +265,22 @@ class DavController(
 
     /* ---------------- 连接测试 ---------------- */
 
-    fun test() = launch("正在连接") {
+    fun test() = launch("正在连接") { generation ->
         val config = config()
         config.problem()?.let { return@launch fail(it) }
-        val meta = WebDavClient(config).probe()
+        val meta = WebDavClient(config, transport).probe()
         // 连接通了就把 `_ui` 的账号信息补上：`_ui` 是构造时读的快照，
         // 用户刚填的账号密码只在偏好里，不同步过来的话设置页会一直显示「未配置」。
         val saved = store.preference
-        _ui.update {
-            it.copy(
-                user = saved.davUser,
-                hasPassword = saved.davHasPassword,
-                server = saved.davServer,
-                directory = saved.davDirectory,
-            )
+        withCurrentOperation(generation) {
+            _ui.update {
+                it.copy(
+                    user = saved.davUser,
+                    hasPassword = saved.davHasPassword,
+                    server = saved.davServer,
+                    directory = saved.davDirectory,
+                )
+            }
         }
         // 连接成功 = 配置真的能用了：立刻同步一次。
         // 不然用户看到「连接成功」却什么都没发生，还得自己去课表页下拉。
@@ -258,13 +314,17 @@ class DavController(
     private fun autoSyncReady(): Boolean = store.preference.davAutoUpload && configured()
 
     private fun schedulePendingSync() {
+        var job: Job? = null
         synchronized(syncLock) {
             if (_ui.value.busy || !hasPendingSync()) return
             autoSyncJob?.cancel()
-            autoSyncJob = scope.launch {
+            val generation = operationGeneration
+            job = scope.launch(start = CoroutineStart.LAZY) {
                 delay(AUTO_SYNC_DEBOUNCE_MS)
+                val thisJob = currentCoroutineContext()[Job]
                 val (channels, requested) = synchronized(syncLock) {
-                    if (_ui.value.busy || !hasPendingSync()) return@launch
+                    if (generation != operationGeneration || autoSyncJob !== thisJob ||
+                        _ui.value.busy || !hasPendingSync()) return@launch
                     autoSyncJob = null
                     val manual = pendingRefresh.isNotEmpty()
                     val batch = pendingRefresh + if (store.preference.davAutoUpload) pendingChannels else emptySet()
@@ -272,26 +332,34 @@ class DavController(
                     pendingChannels.clear()
                     batch to manual
                 }
-                if (channels.isNotEmpty()) syncNow(channels, requested)
+                if (channels.isNotEmpty()) syncNow(channels, requested, requiredGeneration = generation)
             }
+            autoSyncJob = job
+            job.start()
         }
     }
 
     private fun hasPendingSync() = configured() &&
         (pendingRefresh.isNotEmpty() || (store.preference.davAutoUpload && pendingChannels.isNotEmpty()))
 
-    private fun syncNow(channels: Set<SyncChannel>, requested: Boolean = false) = launch("正在同步", onBusy = {
-        (if (requested) pendingRefresh else pendingChannels).addAll(channels)
-    }) {
+    private fun syncNow(
+        channels: Set<SyncChannel>,
+        requested: Boolean = false,
+        requiredGeneration: Long? = null,
+    ) = launch(
+        "正在同步",
+        onBusy = { (if (requested) pendingRefresh else pendingChannels).addAll(channels) },
+        requiredGeneration = requiredGeneration,
+    ) { generation ->
         val config = config()
         config.problem()?.let { return@launch fail(it) }
-        val client = WebDavClient(config)
+        val client = WebDavClient(config, transport)
         val notes = mutableListOf<String>()
         val errors = mutableListOf<String>()
         var completed = false
         for (channel in SyncChannel.entries.filter { it in channels }) {
             val result = try {
-                withContext(Dispatchers.IO) { syncChannel(client, channel) }
+                withContext(Dispatchers.IO) { syncChannel(client, channel, generation) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -299,18 +367,22 @@ class DavController(
                 errors += "${channel.label}：${e.message ?: "同步失败"}"
                 continue
             }
-            if (result.imported) onImported()
+            if (!isOperationCurrent(generation)) throw CancellationException("DAV session ended")
+            if (result.imported) withCurrentOperation(generation) { onImported() }
             if (result.note.isNotBlank()) notes += result.note
             if (result.error == null) completed = true else errors += "${channel.label}：${result.error}"
-            if (result.pending) synchronized(syncLock) {
+            if (!isOperationCurrent(generation)) throw CancellationException("DAV session ended")
+            if (result.pending) withCurrentOperation(generation) {
                 (if (requested) pendingRefresh else pendingChannels).add(channel)
             }
         }
         val at = System.currentTimeMillis()
-        if (completed) store.preference.davLastSyncAt = at
         if (errors.isNotEmpty()) return@launch fail((notes + errors).joinToString("；"))
         val message = notes.joinToString("；")
-        if (message.isNotBlank()) events.emit(AppEvent.SyncToast(message))
+        withCurrentOperation(generation) {
+            if (completed) store.preference.davLastSyncAt = at
+            if (message.isNotBlank()) events.emit(AppEvent.SyncToast(message))
+        }
         ok { it.copy(tested = true, lastAt = at, message = message.ifBlank { "云端与本机一致" }, messageOk = true) }
     }
 
@@ -363,11 +435,15 @@ class DavController(
         SyncChannel.Timetable -> store.readTimetableRecords()
     }
 
-    internal suspend fun syncChannel(client: WebDavClient, channel: SyncChannel): ChannelResult {
+    internal suspend fun syncChannel(
+        client: WebDavClient,
+        channel: SyncChannel,
+        generation: Long = synchronized(syncLock) { operationGeneration },
+    ): ChannelResult {
         var imported = false
         repeat(3) {
             val remote = readRemote(client, channel)
-            val local = localRecords(channel)
+            val local = withCurrentOperation(generation) { localRecords(channel) }
             val incoming = remote.records.orEmpty()
             if (channel == SyncChannel.Timetable) {
                 val localUser = store.readSnapshot()?.user?.id.orEmpty()
@@ -385,12 +461,15 @@ class DavController(
                 SyncChannel.Prefs -> Unit
             }
             // 先接收已验证的网盘记录。即使之后写入失败，手机也能看到另一台设备上传的考试。
-            imported = when (channel) {
-                SyncChannel.Exams -> store.mergeExamRecords(merged)
-                SyncChannel.Prefs -> store.preference.mergePrefRecords(merged)
-                SyncChannel.Timetable -> store.mergeTimetableRecords(merged)
+            imported = withCurrentOperation(generation) {
+                when (channel) {
+                    SyncChannel.Exams -> store.mergeExamRecords(merged)
+                    SyncChannel.Prefs -> store.preference.mergePrefRecords(merged)
+                    SyncChannel.Timetable -> store.mergeTimetableRecords(merged)
+                }
             } || imported
             if (upload) {
+                if (!isOperationCurrent(generation)) throw CancellationException("DAV session ended")
                 val saved = try {
                     val body = RecordSync.encode(merged)
                     if (remote.writerMode) {
@@ -410,7 +489,7 @@ class DavController(
                 }
                 if (!saved) return@repeat
             }
-            val actual = localRecords(channel)
+            val actual = withCurrentOperation(generation) { localRecords(channel) }
             // 读取和上传期间发生的本机编辑仍留在磁盘，排入下一轮。
             val pending = RecordSync.merge(merged, actual) != merged
             AuthLog.record("Dav", "records ${channel.key} local=${local.size} remote=${incoming.size} upload=$upload pending=$pending")

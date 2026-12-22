@@ -26,6 +26,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(libs.kotlinx.datetime)
             api(libs.kotlinx.serialization.core)
         }
         getByName("androidHostTest").dependencies {

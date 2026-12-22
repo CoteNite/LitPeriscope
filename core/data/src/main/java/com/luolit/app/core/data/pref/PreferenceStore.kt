@@ -639,31 +639,19 @@ class PreferenceStore(context: Context) {
         }
     }
 
-    /**
-     * 退出登录时重置的偏好。
-     *
-     * 这些开关依赖账号（定时刷新要有人可刷、上课提醒要有课表、自动重登要有凭证），
-     * 换个人登录时留着会按上一个人的节奏继续跑。主题、动态取色、卡片排布属于设备，不动。
-     */
-    fun resetSessionScoped() {
+    /** 退出教务时重置定时任务和教务自动重登，不改统一身份的重登设置与熔断状态。 */
+    fun resetForEduLogout() {
         prefs.edit {
-            remove(KEY_AUTO_EDU_ON)
-            remove(KEY_AUTO_EDU_MIN)
-            remove(KEY_AUTO_EDU_AT)
-            remove(KEY_AUTO_CARD_ON)
-            remove(KEY_AUTO_CARD_MIN)
-            remove(KEY_AUTO_CARD_AT)
-            remove(KEY_CLASS_REMINDER_LAST_KEY)
-            remove(KEY_POWER_LOW_ALERT_AT)
-            remove(KEY_KEEP_ALIVE_LAST_AT)
-            remove(KEY_KEEP_ALIVE_NEXT_AT)
-            remove(KEY_KEEP_ALIVE_LAST_SUMMARY)
-            remove(KEY_CLASS_REMINDER_ON)
-            remove(KEY_POWER_LOW_ALERT_ON)
-            remove(KEY_KEEP_ALIVE_ON)
-            remove(KEY_CHECKIN_REMINDER_ON)
-            remove(KEY_CHECKIN_REMINDER_NEXT_AT)
-            // 自动重登开关与熔断状态：换人登录一并清掉，避免下一个账户继承上一个的开关
+            resetScheduledWorkPreferences()
+            // 删除该键会恢复默认开启；退出教务要明确关闭自动重登。
+            putString(KEY_EDU_AUTO_LOGIN_ON, "off")
+        }
+    }
+
+    /** 完全退出时重置两套账号的自动重登状态及定时任务，保留设备偏好。 */
+    fun resetForFullLogout() {
+        prefs.edit {
+            resetScheduledWorkPreferences()
             remove(KEY_EDU_AUTO_LOGIN_ON)
             remove(KEY_SSO_AUTO_LOGIN_ON)
             remove(KEY_SSO_AUTO_BLOCKED)
@@ -674,12 +662,33 @@ class PreferenceStore(context: Context) {
         }
     }
 
-    /** 清掉 WebDAV 配置（保留服务器地址：那是设备配置，退出登录不清）。 */
+    private fun SharedPreferences.Editor.resetScheduledWorkPreferences() {
+        remove(KEY_AUTO_EDU_ON)
+        remove(KEY_AUTO_EDU_MIN)
+        remove(KEY_AUTO_EDU_AT)
+        remove(KEY_AUTO_CARD_ON)
+        remove(KEY_AUTO_CARD_MIN)
+        remove(KEY_AUTO_CARD_AT)
+        remove(KEY_CLASS_REMINDER_LAST_KEY)
+        remove(KEY_POWER_LOW_ALERT_AT)
+        remove(KEY_KEEP_ALIVE_LAST_AT)
+        remove(KEY_KEEP_ALIVE_NEXT_AT)
+        remove(KEY_KEEP_ALIVE_LAST_SUMMARY)
+        remove(KEY_CLASS_REMINDER_ON)
+        remove(KEY_POWER_LOW_ALERT_ON)
+        remove(KEY_KEEP_ALIVE_ON)
+        remove(KEY_CHECKIN_REMINDER_ON)
+        remove(KEY_CHECKIN_REMINDER_NEXT_AT)
+    }
+
+    /** 清掉完整 WebDAV 配置与该账号的同步状态。 */
     fun clearDav() {
         prefs.edit {
+            remove(KEY_DAV_SERVER)
+            remove(KEY_DAV_DIR)
             remove(KEY_DAV_USER)
             remove(KEY_DAV_PASS)
-            remove(KEY_DAV_AUTO_UP)
+            putString(KEY_DAV_AUTO_UP, "off")
             remove(KEY_DAV_LAST)
             // 基线一起清：换了账号后旧账号的哈希毫无意义，留着会让第一次同步误判成「云端没变」
             remove(KEY_DAV_EXAMS_HASH)
