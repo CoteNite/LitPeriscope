@@ -9,6 +9,7 @@ import com.luolit.app.core.model.TimetableData
 import com.luolit.app.core.model.User
 import com.luolit.app.data.AppContainer
 import com.luolit.app.data.Store
+import com.luolit.app.model.DavUiState
 import com.luolit.app.model.Phase
 import com.luolit.app.model.PowerUiState
 import org.junit.Assert.assertEquals
@@ -39,7 +40,7 @@ class LogoutScopeTest {
         context.getSharedPreferences("litkb", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private fun seeded(): TaskViewModel {
+    private fun seeded(davAutoUpload: Boolean = true): TaskViewModel {
         store.session.cookie = "JSESSIONID=JW"
         store.session.cardCookie = "JSESSIONID=CARD"
         store.session.zhydCookie = "JSESSIONID=POWER"
@@ -62,7 +63,7 @@ class LogoutScopeTest {
         store.preference.davUser = "me@example.com"
         context.getSharedPreferences("litkb", Context.MODE_PRIVATE).edit()
             .putString("davPassword", "fixture-encrypted-password").commit()
-        store.preference.davAutoUpload = true
+        store.preference.davAutoUpload = davAutoUpload
         container = AppContainer(store)
         return TaskViewModel(container)
     }
@@ -80,8 +81,9 @@ class LogoutScopeTest {
 
     @Test
     fun `只退出统一身份认证保留教务会话与网盘配置`() {
-        val vm = seeded()
+        val vm = seeded(davAutoUpload = false)
         seedSsoAutoLoginBlock(autoLoginOn = true)
+        val davUiFlow = container.dav.ui
 
         vm.logoutSso()
 
@@ -92,22 +94,8 @@ class LogoutScopeTest {
         assertTrue(store.powerRoom.isBlank())
         assertTrue(store.powerKwh.isBlank())
         assertEquals(PowerUiState(), container.power.ui.value)
-        // 缓存还在
-        assertNotNullSnapshot(store.readSnapshot())
-        // WebDAV 配置还在；测试只检查保存状态，不解密密码夹具。
-        assertEquals("me@example.com", store.preference.davUser)
-        assertEquals("https://dav.example.invalid/account/", store.preference.davServer)
-        assertEquals("/private-account", store.preference.davDirectory)
-        assertEquals("me@example.com", container.dav.ui.value.user)
-        assertEquals("https://dav.example.invalid/account/", container.dav.ui.value.server)
-        assertEquals("/private-account", container.dav.ui.value.directory)
-        assertTrue(container.dav.ui.value.hasPassword)
-        assertTrue(container.dav.ui.value.autoUpload)
-        assertEquals("me@example.com", reopened.preference.davUser)
-        assertEquals("https://dav.example.invalid/account/", reopened.preference.davServer)
-        assertEquals("/private-account", reopened.preference.davDirectory)
-        assertTrue(reopened.preference.davHasPassword)
-        assertTrue(reopened.preference.davAutoUpload)
+        assertNotNullSnapshot(reopened.readSnapshot())
+        assertDavConfigurationRetained(davUiFlow.value, reopened)
         with(reopened.preference) {
             assertFalse(ssoAutoLoginOn)
             assertEquals("", ssoAutoBlockedReason)
@@ -120,14 +108,16 @@ class LogoutScopeTest {
 
     @Test
     fun `退出并清除教务账户停止教务刷新且保留统一身份重登状态`() {
-        val vm = seeded()
+        val vm = seeded(davAutoUpload = false)
         store.preference.autoEduRefreshOn = true
         store.preference.eduAutoLoginOn = true
         seedSsoAutoLoginBlock(autoLoginOn = false)
+        val davUiFlow = container.dav.ui
 
         vm.logoutEdu()
 
         val reopened = Store(context)
+        assertTrue("只退教务后不应保留教务 Cookie", reopened.session.cookie.isBlank())
         assertFalse(reopened.preference.autoEduRefreshOn)
         assertFalse(reopened.preference.eduAutoLoginOn)
         assertEquals("手动考试夹具", reopened.readManualExams().single().course)
@@ -135,7 +125,7 @@ class LogoutScopeTest {
         assertTrue("只退教务后仍可浏览缓存", container.edu.ui.value.readOnly)
         assertFalse("有缓存时不应回到初始入口", container.edu.ui.value.phase == Phase.NeedLogin)
         assertTrue(reopened.session.cardBound)
-        assertEquals("me@example.com", reopened.preference.davUser)
+        assertDavConfigurationRetained(davUiFlow.value, reopened)
         with(reopened.preference) {
             assertFalse(ssoAutoLoginOn)
             assertEquals("dynamic_code", ssoAutoBlockedReason)
@@ -206,6 +196,25 @@ class LogoutScopeTest {
         assertEquals(null, store.readSnapshot())
         assertTrue(store.readManualExams().isEmpty())
         assertFalse(store.preference.dynamicColor)
+    }
+
+    private fun assertDavConfigurationRetained(live: DavUiState, reopened: Store) {
+        with(live) {
+            assertEquals("me@example.com", user)
+            assertEquals("https://dav.example.invalid/account/", server)
+            assertEquals("/private-account", directory)
+            assertTrue(hasPassword)
+            assertFalse(autoUpload)
+        }
+        // 密码只检查保存状态，不解密夹具。
+        with(reopened.preference) {
+            assertEquals("me@example.com", davUser)
+            assertEquals("https://dav.example.invalid/account/", davServer)
+            assertEquals("/private-account", davDirectory)
+            assertTrue(davHasPassword)
+            // 默认开启；删除已关闭的设置也必须让测试失败。
+            assertFalse(davAutoUpload)
+        }
     }
 
     private fun assertNotNullSnapshot(s: Snapshot?) {
