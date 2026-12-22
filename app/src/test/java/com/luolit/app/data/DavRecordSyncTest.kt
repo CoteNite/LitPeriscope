@@ -14,6 +14,8 @@ import com.luolit.app.core.data.sync.SyncCodec
 import com.luolit.app.core.data.sync.WebDavClient
 import com.luolit.app.core.model.Exam
 import com.luolit.app.data.dav.DavController
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -83,6 +85,38 @@ class DavRecordSyncTest {
         val records = requireNotNull(RecordSync.decode(requireNotNull(current)))
         assertNull(records.getValue("id:legacy").value)
         assertEquals(setOf(local, other), ExamRecords.exams(records).toSet())
+    }
+
+    @Test
+    fun `完全退出后迟到的网盘响应不会写回本机考试`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = Store(context)
+        store.clearAll()
+        val cloudExam = Exam("2026-12-22", "09:00", "10:00", "旧账号云端考试", "A103", manual = true, id = "exited")
+        val body = RecordSync.encode(RecordSync.seed(ExamRecords.values(listOf(cloudExam)), 1))
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transport = DavTransport { request ->
+            when (request.method) {
+                "GET" -> {
+                    started.complete(Unit)
+                    release.await()
+                    DavResponse(200, mapOf("ETag" to "\"v1\""), body.toByteArray())
+                }
+                "PROPFIND" -> DavResponse(207, emptyMap(), "<multistatus xmlns='DAV:'/>".toByteArray())
+                else -> error("意外的请求方法 ${request.method}")
+            }
+        }
+        val controller = DavController(store, this)
+        val client = WebDavClient(DavConfig("https://example.test", "/test", "user", "pass"), transport)
+        val sync = launch { controller.syncChannel(client, SyncChannel.Exams) }
+        started.await()
+        controller.resetForFullLogout()
+        store.clearAll()
+        release.complete(Unit)
+        sync.join()
+
+        assertTrue(store.readManualExams().isEmpty())
     }
 
     @Test

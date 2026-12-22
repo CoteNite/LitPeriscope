@@ -674,12 +674,14 @@ class PreferenceStore(context: Context) {
         }
     }
 
-    /** 清掉 WebDAV 配置（保留服务器地址：那是设备配置，退出登录不清）。 */
+    /** 清掉完整 WebDAV 配置与该账号的同步状态。 */
     fun clearDav() {
         prefs.edit {
+            remove(KEY_DAV_SERVER)
+            remove(KEY_DAV_DIR)
             remove(KEY_DAV_USER)
             remove(KEY_DAV_PASS)
-            remove(KEY_DAV_AUTO_UP)
+            putString(KEY_DAV_AUTO_UP, "off")
             remove(KEY_DAV_LAST)
             // 基线一起清：换了账号后旧账号的哈希毫无意义，留着会让第一次同步误判成「云端没变」
             remove(KEY_DAV_EXAMS_HASH)

@@ -245,8 +245,8 @@ open class TaskViewModel(
         AuthLog.record("Lifecycle", "fullLogout")
         gate.bump()
         val overview = _state.value.overview
+        container.dav.resetForFullLogout()
         store.clearAll()
-        store.clearDav()
         container.checkin.reset()
         container.exams.reload()
         // 这几块的状态在自己手里，`store.clearAll()` 只清磁盘，不清内存里的 StateFlow；
